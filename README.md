@@ -90,6 +90,21 @@ donde corre. La TRF solo necesita la URL.
    `http://192.168.x.x:8000`.
 7. Permitir el puerto 8000 en el Firewall de Windows si la TRF no conecta.
 
+#### Si `iniciar.bat` abre y cierra rápido
+
+El .bat escribe todo en **`arranque.log`** y deja la ventana abierta al final.
+Los tres problemas más comunes:
+
+1. **Python no instalado.** El .bat lo detecta y dice qué hacer. Instalar desde
+   python.org tildando *Add Python to PATH*, y volver a ejecutar.
+2. **Se ejecutó el .bat desde adentro del ZIP.** Windows deja mirar el ZIP sin
+   descomprimir; ahí no funciona. Hay que extraerlo a una carpeta real
+   (por ejemplo `C:\baterias`) y ejecutarlo desde ahí. El .bat lo detecta.
+3. **Esa PC no tiene internet.** La primera vez baja Flask y waitress. Si no
+   hay salida, falla la instalación (queda en el log).
+
+Si nada de eso aplica, el archivo `arranque.log` tiene el error exacto.
+
 ### Opción B — Linux / VPS con systemd
 
 ```bash
