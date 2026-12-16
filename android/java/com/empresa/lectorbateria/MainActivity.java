@@ -74,6 +74,12 @@ public class MainActivity extends Activity {
         setContentView(construirPantalla());
         refrescarConfig();
         leer();
+        if (servidor() == null) {
+            estado("Falta configurar el servidor. Toca Configurar servidor.", true);
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                public void run() { dialogoConfig(); }
+            }, 500);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -404,8 +410,13 @@ public class MainActivity extends Activity {
     private void enviar() {
         final String base = servidor();
         final String sesion = prefs.getString("sesion", "");
-        if (base == null || sesion.length() == 0) {
-            estado("Primero configura el servidor y el analisis", true);
+        if (base == null) {
+            estado("Falta la URL del panel. Configurala ahora.", true);
+            dialogoConfig();
+            return;
+        }
+        if (sesion.length() == 0) {
+            estado("Falta el numero de analisis. Toca Crear analisis.", true);
             dialogoConfig();
             return;
         }
@@ -577,6 +588,23 @@ public class MainActivity extends Activity {
         etSesion.setText(prefs.getString("sesion", ""));
         caja.addView(etSesion);
 
+        final TextView salida = new TextView(this);
+        salida.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        salida.setPadding(0, dp(12), 0, 0);
+        caja.addView(salida);
+
+        Button probar = new Button(this);
+        probar.setText("Probar conexion");
+        probar.setAllCaps(false);
+        caja.addView(probar);
+        probar.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                salida.setTextColor(Color.parseColor("#667585"));
+                salida.setText("Probando…");
+                probarConexion(etUrl.getText().toString().trim(), salida);
+            }
+        });
+
         final AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("Configuracion")
                 .setView(caja)
@@ -610,12 +638,44 @@ public class MainActivity extends Activity {
         dlg.show();
     }
 
+    private void probarConexion(final String base, final TextView salida) {
+        if (base.length() == 0) {
+            salida.setTextColor(Color.parseColor("#c0392b"));
+            salida.setText("Escribi primero la URL.");
+            return;
+        }
+        final String url = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    String resp = http("GET", url + "/api/baterias", null);
+                    final int n = new org.json.JSONArray(resp).length();
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            salida.setTextColor(Color.parseColor("#1e8e4e"));
+                            salida.setText("Conectado. El panel tiene " + n + " baterias.");
+                        }
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            salida.setTextColor(Color.parseColor("#c0392b"));
+                            salida.setText("No conecta: " + e.getMessage());
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
     private void crearSesion(final String base, final EditText etSesion) {
         if (base.length() == 0) {
             estado("Escribi primero la URL del panel", true);
             return;
         }
         final String url = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
+        prefs.edit().putString("servidor", url).apply();
+        refrescarConfig();
         estado("Creando analisis…", false);
         new Thread(new Runnable() {
             public void run() {
