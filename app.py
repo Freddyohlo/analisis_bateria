@@ -14,6 +14,7 @@ import csv
 import io
 import os
 import sqlite3
+import zipfile
 from datetime import datetime
 
 from flask import (Flask, Response, flash, g, jsonify, redirect,
@@ -21,7 +22,7 @@ from flask import (Flask, Response, flash, g, jsonify, redirect,
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "baterias.db"))
+DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "datos", "baterias.db"))
 APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
 
@@ -99,6 +100,7 @@ def ensure_column(con, table, column, declaration):
 
 
 def init_db() -> None:
+    os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
     con = sqlite3.connect(DB_PATH)
     con.executescript(SCHEMA)
     ensure_column(con, "readings", "session_id", "INTEGER REFERENCES sessions(id)")
@@ -589,6 +591,35 @@ def api_continue_session(session_id):
         return jsonify({"ok": False, "error": "sesión no encontrada"}), 404
     set_session_status(db, session_id, "abierta")
     return jsonify({"ok": True, "sesion": get_session(db, session_id)})
+
+
+@app.route("/descargar/proyecto.zip")
+def download_project():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in ("app.py", "serve.py", "requirements.txt", "README.md",
+                     "iniciar.bat", "instalar-tarea.ps1"):
+            path = os.path.join(BASE_DIR, name)
+            if os.path.exists(path):
+                z.write(path, name)
+        for folder in ("templates", "static", "deploy"):
+            for root, _dirs, files in os.walk(os.path.join(BASE_DIR, folder)):
+                for file_name in files:
+                    if file_name.endswith(".db"):
+                        continue
+                    full = os.path.join(root, file_name)
+                    z.write(full, os.path.relpath(full, BASE_DIR))
+        apk = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
+        if os.path.exists(apk):
+            z.write(apk, "android/LectorBateria.apk")
+        if os.path.exists(DB_PATH):
+            z.write(DB_PATH, "datos/baterias.db")
+    buffer.seek(0)
+    return Response(
+        buffer.getvalue(),
+        mimetype="application/zip",
+        headers={"Content-Disposition": "attachment; filename=control-baterias.zip"},
+    )
 
 
 @app.route("/app/lector.apk")

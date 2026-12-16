@@ -1,0 +1,14 @@
+services:
+  panel:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: baterias
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: "8000"
+      STATION_NAME: "TRF-01"
+    volumes:
+      - ./datos:/datos

@@ -73,11 +73,65 @@ Variables de entorno útiles:
 | `STATION_NAME` | nombre de la TRF que aparece en la estación | `TRF-01` |
 | `BATTERY_DB` | ruta del archivo de base de datos | `baterias.db` |
 
-## Ponerlo en línea
+## Puesta en marcha (servidor definitivo)
 
-Para publicarlo va `python serve.py` (servidor waitress), no `python app.py`
-(ese es el de prueba). Todo lo que necesita es la URL: el panel para consultar
-y `/estacion` para cargar desde la TRF.
+El programa es el mismo en todos los casos. Lo único que cambia es la máquina
+donde corre. La TRF solo necesita la URL.
+
+### Opción A — PC de Windows en el depósito (para empezar)
+
+1. Descargar el proyecto desde el panel (*Descargar el proyecto*) y descomprimir.
+2. Instalar Python 3 desde python.org (marcar **Add Python to PATH**).
+3. Doble clic en **`iniciar.bat`**. La primera vez crea el entorno y arranca.
+4. Abrir `http://localhost:8000` en esa PC para verificar.
+5. Para que arranque solo al encender: clic derecho en `instalar-tarea.ps1` →
+   *Ejecutar con PowerShell* (como Administrador).
+6. Averiguar la IP de la PC (`ipconfig`) y usarla en la app de la TRF:
+   `http://192.168.x.x:8000`.
+7. Permitir el puerto 8000 en el Firewall de Windows si la TRF no conecta.
+
+### Opción B — Linux / VPS con systemd
+
+```bash
+sudo useradd -r -s /bin/bash baterias
+sudo mkdir -p /opt/baterias && sudo chown baterias: /opt/baterias
+# copiar el proyecto en /opt/baterias
+cd /opt/baterias
+sudo -u baterias python3 -m venv .venv
+sudo -u baterias .venv/bin/pip install -r requirements.txt
+sudo mkdir -p /opt/baterias/datos
+sudo cp deploy/baterias.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now baterias
+```
+
+Para HTTPS, poner nginx o Caddy delante del puerto 8000.
+
+### Opción C — Docker
+
+```bash
+cd deploy
+mkdir -p datos          # acá va baterias.db
+docker compose up -d --build
+```
+
+### Llevarse los datos a otro servidor
+
+Es copiar **un archivo**: `baterias.db`. Se descarga desde el panel
+(*Descargar el proyecto* lo incluye en `datos/`) y se coloca en la misma
+carpeta en el servidor nuevo. No hay que exportar ni importar nada.
+
+### Respaldo
+
+```bash
+./deploy/respaldo.sh /ruta/baterias.db /ruta/respaldos
+```
+
+Usa la API de backup de SQLite (copia consistente con el servidor andando) y
+borra los respaldos de más de 30 días. Para dejarlo diario, agregar al cron:
+
+```
+0 23 * * * /opt/baterias/deploy/respaldo.sh >> /var/log/baterias-respaldo.log 2>&1
+```
 
 ## Dónde viven los datos
 

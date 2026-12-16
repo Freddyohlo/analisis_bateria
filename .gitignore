@@ -4,3 +4,9 @@ baterias.db
 server.log
 nohup.out
 .venv/
+
+baterias.db.antes-de-limpiar
+deploy/datos/*.db
+respaldos/
+android/build/
+serve.log

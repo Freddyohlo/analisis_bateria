@@ -1,0 +1,20 @@
+[Unit]
+Description=Control de baterias Zebra (panel + estacion)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=baterias
+Group=baterias
+WorkingDirectory=/opt/baterias
+Environment=PORT=8000
+Environment=BATTERY_DB=/opt/baterias/datos/baterias.db
+Environment=STATION_NAME=TRF-01
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/baterias/.venv/bin/python serve.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
