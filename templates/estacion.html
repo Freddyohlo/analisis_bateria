@@ -1,0 +1,45 @@
+{% extends "base_estacion.html" %}
+{% block title %}Análisis #{{ sesion.id }}{% endblock %}
+{% block barra %}<span class="station-session">#{{ sesion.id }} · {{ sesion.station }}</span>{% endblock %}
+{% block content %}
+
+<div class="counter">
+  <span class="counter-num">{{ stats.mediciones }}</span>
+  <span class="counter-lbl">baterías medidas</span>
+</div>
+
+<form method="post" action="{{ url_for('station_measure', session_id=sesion.id) }}" class="station-form">
+  <label class="station-label">Serie de la batería
+    <input name="serial" id="serial" required autocomplete="off" autofocus
+           autocapitalize="characters" class="big-input" placeholder="T1057">
+  </label>
+  <label class="station-label">Vida útil (%)
+    <input name="health_pct" id="health" required type="number" min="0" max="100"
+           inputmode="numeric" class="big-input" placeholder="90">
+  </label>
+  <button type="submit" class="btn-big">Guardar y siguiente</button>
+</form>
+
+{% if ultimas %}
+  <h2 class="station-h2">Últimas cargadas</h2>
+  <ul class="station-list mini">
+    {% for r in ultimas %}
+      <li><strong>{{ r.serial }}</strong> <span>{{ r.health_pct | round(0) | int }} %</span></li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+<form method="post" action="{{ url_for('station_finish', session_id=sesion.id) }}"
+      onsubmit="return confirm('¿Terminar el análisis? Se va a mostrar el resumen.');">
+  <button type="submit" class="btn-big btn-secondary">Terminar análisis</button>
+</form>
+
+<script>
+  // El lector de la terminal escribe y manda Enter: el foco vuelve siempre a la serie.
+  window.addEventListener('load', function () {
+    var serial = document.getElementById('serial');
+    if (serial) { serial.focus(); }
+  });
+</script>
+
+{% endblock %}

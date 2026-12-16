@@ -1,0 +1,31 @@
+{% extends "base_estacion.html" %}
+{% block title %}Análisis de baterías{% endblock %}
+{% block content %}
+
+<h1 class="station-title">Análisis de baterías</h1>
+<p class="station-sub">Poné la batería en la terminal, abrí Battery Manager y cargá serie y vida útil.</p>
+
+<form method="post" action="{{ url_for('station_start') }}" class="station-start">
+  <label class="station-label">Nombre del análisis (opcional)
+    <input name="name" placeholder="Turno mañana, inventario semanal…">
+  </label>
+  <button type="submit" class="btn-big">Iniciar análisis</button>
+</form>
+
+{% if abiertas %}
+  <h2 class="station-h2">Análisis sin cerrar</h2>
+  <ul class="station-list">
+    {% for s in abiertas %}
+      <li>
+        <a href="{{ url_for('station_session', session_id=s.id) }}">
+          <strong>#{{ s.id }}</strong> · {{ s.name or 'Sin nombre' }}
+          <span>{{ s.mediciones }} mediciones · abierto {{ s.started_at }}</span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+<p class="station-link"><a href="{{ url_for('index') }}">Ir al panel de escritorio</a></p>
+
+{% endblock %}

@@ -1,8 +1,11 @@
 """Registro central de vida útil de baterías Zebra (MC3300 / MC330L).
 
-Guarda una medición por batería y por fecha, y calcula la lista de compra.
-Los datos se pueden cargar de tres formas: formulario web, CSV del Excel
-actual, o POST desde la propia terminal.
+Guarda una medición por batería y por fecha, agrupada en sesiones de análisis
+(una jornada midiendo baterías en una sola terminal) y calcula la lista de
+compra.
+
+Los datos se pueden cargar de cuatro formas: pantalla de estación en la TRF,
+formulario web, CSV del Excel actual, o POST directo a la API.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from flask import (Flask, Response, flash, g, jsonify, redirect,
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "baterias.db"))
+STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0
@@ -33,9 +37,19 @@ CREATE TABLE IF NOT EXISTS batteries (
     created_at       TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS sessions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT,
+    station    TEXT,
+    started_at TEXT NOT NULL,
+    closed_at  TEXT,
+    status     TEXT NOT NULL DEFAULT 'abierta'
+);
+
 CREATE TABLE IF NOT EXISTS readings (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
     serial                TEXT NOT NULL REFERENCES batteries(serial),
+    session_id            INTEGER REFERENCES sessions(id),
     measured_at           TEXT NOT NULL,
     health_pct            REAL,
     capacity_mah          REAL,
@@ -76,9 +90,17 @@ def close_db(_exc=None):
         db.close()
 
 
+def ensure_column(con, table, column, declaration):
+    columns = [row[1] for row in con.execute(f"PRAGMA table_info({table})")]
+    if column not in columns:
+        con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
+
+
 def init_db() -> None:
     con = sqlite3.connect(DB_PATH)
     con.executescript(SCHEMA)
+    ensure_column(con, "readings", "session_id", "INTEGER REFERENCES sessions(id)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_readings_session ON readings(session_id)")
     con.commit()
     con.close()
 
@@ -113,6 +135,11 @@ def to_float(value):
         return float(text)
     except ValueError:
         return None
+
+
+def to_int(value):
+    number = to_float(value)
+    return int(number) if number is not None else None
 
 
 def cycles_from(capacity, cumulative):
@@ -160,17 +187,17 @@ def add_reading(db, data) -> int:
         part_number=data.get("part_number"),
         manufacture_date=data.get("manufacture_date"),
         model=data.get("model"),
-        notes=None,
     )
     capacity = to_float(data.get("capacity_mah"))
     cumulative = to_float(data.get("cumulative_charge_mah"))
     cur = db.execute(
-        "INSERT INTO readings (serial, measured_at, health_pct, capacity_mah,"
+        "INSERT INTO readings (serial, session_id, measured_at, health_pct, capacity_mah,"
         " present_charge_mah, cumulative_charge_mah, cycles_equiv, level_pct,"
         " voltage_mv, temp_c, error_status, device_serial, source, notes)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             serial,
+            to_int(data.get("session_id")),
             parse_datetime(data.get("measured_at")),
             to_float(data.get("health_pct")),
             capacity,
@@ -215,6 +242,11 @@ def build_summary(rows):
     summary = {"total": len(rows), "ok": 0, "vigilar": 0, "cambiar": 0, "sin_dato": 0}
     for row in rows:
         summary[row["status"]] += 1
+    summary.update(buy_list(rows))
+    return summary
+
+
+def buy_list(rows):
     compra = {}
     for row in rows:
         if row["status"] == "cambiar":
@@ -222,19 +254,76 @@ def build_summary(rows):
             entry = compra.setdefault(key, {"part_number": key, "cantidad": 0, "series": []})
             entry["cantidad"] += 1
             entry["series"].append(row["serial"])
-    summary["compra"] = sorted(compra.values(), key=lambda e: -e["cantidad"])
-    summary["a_comprar"] = sum(e["cantidad"] for e in compra.values())
-    return summary
+    items = sorted(compra.values(), key=lambda e: -e["cantidad"])
+    return {"compra": items, "a_comprar": sum(e["cantidad"] for e in items)}
 
 
 # --------------------------------------------------------------------------
-# vistas
+# sesiones de análisis
+# --------------------------------------------------------------------------
+def create_session(db, name=None, station=None):
+    cur = db.execute(
+        "INSERT INTO sessions (name, station, started_at, status) VALUES (?, ?, ?, 'abierta')",
+        (name or None, station or STATION_NAME, now_iso()),
+    )
+    db.commit()
+    return cur.lastrowid
+
+
+def get_session(db, session_id):
+    row = db.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def set_session_status(db, session_id, status):
+    closed_at = now_iso() if status == "cerrada" else None
+    db.execute("UPDATE sessions SET status = ?, closed_at = ? WHERE id = ?",
+               (status, closed_at, session_id))
+    db.commit()
+
+
+def session_stats(db, session_id):
+    rows = [dict(r) for r in db.execute(
+        "SELECT r.serial, r.health_pct, r.measured_at, r.cycles_equiv,"
+        "       b.part_number, b.threshold"
+        " FROM readings r JOIN batteries b ON b.serial = r.serial"
+        " WHERE r.session_id = ? ORDER BY r.id", (session_id,))]
+
+    stats = {"mediciones": len(rows), "ok": 0, "vigilar": 0, "cambiar": 0, "sin_dato": 0}
+    ultima = {}
+    for row in rows:
+        status, _ = status_of(row["health_pct"], row["threshold"])
+        stats[status] += 1
+        ultima[row["serial"]] = {
+            "serial": row["serial"],
+            "part_number": row["part_number"],
+            "health_pct": row["health_pct"],
+            "cycles_equiv": row["cycles_equiv"],
+            "measured_at": row["measured_at"],
+            "status": status,
+        }
+    baterias = sorted(ultima.values(), key=lambda b: b["serial"])
+    stats["baterias"] = baterias
+    stats["distintas"] = len(baterias)
+    stats.update(buy_list(baterias))
+    return stats
+
+
+def recent_sessions(db, limit=10):
+    return [dict(r) for r in db.execute(
+        "SELECT s.*, (SELECT COUNT(*) FROM readings r WHERE r.session_id = s.id) AS mediciones"
+        " FROM sessions s ORDER BY s.id DESC LIMIT ?", (limit,))]
+
+
+# --------------------------------------------------------------------------
+# panel
 # --------------------------------------------------------------------------
 @app.route("/")
 def index():
     db = get_db()
     rows = latest_rows(db)
-    return render_template("index.html", rows=rows, resumen=build_summary(rows))
+    return render_template("index.html", rows=rows, resumen=build_summary(rows),
+                           sesiones=recent_sessions(db))
 
 
 @app.route("/bateria/<serial>")
@@ -252,7 +341,101 @@ def battery_detail(serial):
     return render_template("battery.html", battery=dict(battery), history=history)
 
 
-@app.route("/mediciones", methods=["POST"])
+# --------------------------------------------------------------------------
+# estación de medición (la pantalla que se usa en la TRF)
+# --------------------------------------------------------------------------
+@app.route("/estacion")
+def station_home():
+    db = get_db()
+    abiertas = [dict(r) for r in db.execute(
+        "SELECT s.*, (SELECT COUNT(*) FROM readings r WHERE r.session_id = s.id) AS mediciones"
+        " FROM sessions s WHERE s.status = 'abierta' ORDER BY s.id DESC")]
+    return render_template("estacion_inicio.html", abiertas=abiertas, estacion=STATION_NAME)
+
+
+@app.post("/estacion/iniciar")
+def station_start():
+    db = get_db()
+    session_id = create_session(db, name=request.form.get("name"), station=STATION_NAME)
+    return redirect(url_for("station_session", session_id=session_id))
+
+
+@app.route("/estacion/<int:session_id>")
+def station_session(session_id):
+    db = get_db()
+    session = get_session(db, session_id)
+    if session is None:
+        flash("Ese análisis no existe")
+        return redirect(url_for("station_home"))
+    if session["status"] == "cerrada":
+        return redirect(url_for("station_closing", session_id=session_id))
+    stats = session_stats(db, session_id)
+    ultimas = [dict(r) for r in db.execute(
+        "SELECT serial, health_pct, measured_at FROM readings"
+        " WHERE session_id = ? ORDER BY id DESC LIMIT 6", (session_id,))]
+    return render_template("estacion.html", sesion=session, stats=stats, ultimas=ultimas)
+
+
+@app.post("/estacion/<int:session_id>/medir")
+def station_measure(session_id):
+    db = get_db()
+    session = get_session(db, session_id)
+    if session is None or session["status"] == "cerrada":
+        return redirect(url_for("station_home"))
+    try:
+        add_reading(db, {**request.form.to_dict(),
+                         "session_id": session_id,
+                         "source": "estacion",
+                         "device_serial": request.form.get("device_serial") or session["station"]})
+        serial = request.form.get("serial", "").strip().upper()
+        health = request.form.get("health_pct", "").strip()
+        flash(f"Guardado · {serial} · {health} %")
+    except ValueError as exc:
+        flash(f"Error: {exc}")
+    return redirect(url_for("station_session", session_id=session_id))
+
+
+@app.post("/estacion/<int:session_id>/terminar")
+def station_finish(session_id):
+    db = get_db()
+    if get_session(db, session_id) is None:
+        return redirect(url_for("station_home"))
+    set_session_status(db, session_id, "cerrada")
+    return redirect(url_for("station_closing", session_id=session_id))
+
+
+@app.route("/estacion/<int:session_id>/cierre")
+def station_closing(session_id):
+    db = get_db()
+    session = get_session(db, session_id)
+    if session is None:
+        flash("Ese análisis no existe")
+        return redirect(url_for("station_home"))
+    return render_template("estacion_cierre.html", sesion=session,
+                           stats=session_stats(db, session_id))
+
+
+@app.post("/estacion/<int:session_id>/seguir")
+def station_continue(session_id):
+    db = get_db()
+    if get_session(db, session_id) is not None:
+        set_session_status(db, session_id, "abierta")
+    return redirect(url_for("station_session", session_id=session_id))
+
+
+@app.post("/estacion/<int:session_id>/cerrar")
+def station_close(session_id):
+    db = get_db()
+    if get_session(db, session_id) is not None:
+        set_session_status(db, session_id, "cerrada")
+    flash("Análisis cerrado. Los datos ya quedaron guardados.")
+    return redirect(url_for("index"))
+
+
+# --------------------------------------------------------------------------
+# carga de datos manual
+# --------------------------------------------------------------------------
+@app.post("/mediciones")
 def create_reading():
     db = get_db()
     try:
@@ -270,9 +453,8 @@ def import_csv():
         flash("Selecciona un archivo CSV")
         return redirect(url_for("index"))
     text = upload.read().decode("utf-8-sig", errors="replace")
-    sample = text[:2048]
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+        dialect = csv.Sniffer().sniff(text[:2048], delimiters=",;\t")
     except csv.Error:
         dialect = csv.excel
     db = get_db()
@@ -293,7 +475,21 @@ def import_csv():
 @app.route("/export.csv")
 def export_csv():
     db = get_db()
-    rows = latest_rows(db)
+    session_id = request.args.get("sesion", type=int)
+    if session_id:
+        rows = [dict(r) for r in db.execute(
+            "SELECT r.serial, b.part_number, b.model, b.manufacture_date, r.health_pct,"
+            "       r.capacity_mah, r.cumulative_charge_mah, r.cycles_equiv,"
+            "       r.measured_at, r.device_serial, b.threshold"
+            " FROM readings r JOIN batteries b ON b.serial = r.serial"
+            " WHERE r.session_id = ? ORDER BY r.id", (session_id,))]
+        for row in rows:
+            row["status_label"] = status_of(row["health_pct"], row["threshold"])[1]
+        filename = f"analisis_{session_id}.csv"
+    else:
+        rows = latest_rows(db)
+        filename = "vida_baterias.csv"
+
     buffer = io.StringIO()
     fields = ["serial", "part_number", "model", "manufacture_date", "health_pct",
               "capacity_mah", "cumulative_charge_mah", "cycles_equiv",
@@ -304,7 +500,7 @@ def export_csv():
     return Response(
         buffer.getvalue(),
         mimetype="text/csv",
-        headers={"Content-Disposition": "attachment; filename=vida_baterias.csv"},
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
 
@@ -325,9 +521,63 @@ def api_create_reading():
         reading_id = add_reading(db, {**payload, "source": payload.get("source") or "api"})
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
-    row = dict(db.execute(LATEST_SQL + " WHERE b.serial = ?", (payload.get("serial"),)).fetchone())
+    row = dict(db.execute(LATEST_SQL + " WHERE b.serial = ?",
+                          (payload.get("serial"),)).fetchone())
     row["status"], row["status_label"] = status_of(row["health_pct"], row["threshold"])
     return jsonify({"ok": True, "id": reading_id, "bateria": row}), 201
+
+
+@app.post("/api/sesiones")
+def api_create_session():
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    db = get_db()
+    session_id = create_session(db, payload.get("name"), payload.get("station"))
+    return jsonify({"ok": True, "sesion": get_session(db, session_id)}), 201
+
+
+@app.get("/api/sesiones/<int:session_id>")
+def api_session(session_id):
+    db = get_db()
+    session = get_session(db, session_id)
+    if session is None:
+        return jsonify({"ok": False, "error": "sesión no encontrada"}), 404
+    return jsonify({"ok": True, "sesion": session, "resumen": session_stats(db, session_id)})
+
+
+@app.post("/api/sesiones/<int:session_id>/mediciones")
+def api_session_reading(session_id):
+    db = get_db()
+    session = get_session(db, session_id)
+    if session is None:
+        return jsonify({"ok": False, "error": "sesión no encontrada"}), 404
+    if session["status"] == "cerrada":
+        return jsonify({"ok": False, "error": "la sesión está cerrada"}), 409
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        add_reading(db, {**payload, "session_id": session_id,
+                         "source": payload.get("source") or "estacion",
+                         "device_serial": payload.get("device_serial") or session["station"]})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    stats = session_stats(db, session_id)
+    return jsonify({"ok": True, "mediciones": stats["mediciones"],
+                    "baterias_distintas": stats["distintas"]}), 201
+
+
+@app.post("/api/sesiones/<int:session_id>/cerrar")
+def api_close_session(session_id):
+    db = get_db()
+    session = get_session(db, session_id)
+    if session is None:
+        return jsonify({"ok": False, "error": "sesión no encontrada"}), 404
+    set_session_status(db, session_id, "cerrada")
+    return jsonify({
+        "ok": True,
+        "mensaje": "El análisis está listo",
+        "opciones": ["seguir", "cerrar"],
+        "sesion": get_session(db, session_id),
+        "resumen": session_stats(db, session_id),
+    })
 
 
 if __name__ == "__main__":

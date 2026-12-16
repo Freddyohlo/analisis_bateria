@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>{% block title %}Estación{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='estacion.css') }}">
+</head>
+<body class="station">
+<header class="station-bar">
+  <span class="station-name">{{ estacion if estacion is defined else '' }}</span>
+  {% block barra %}{% endblock %}
+</header>
+<main class="station-main">
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    <div class="station-flash">
+      {% for m in messages %}<p>{{ m }}</p>{% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

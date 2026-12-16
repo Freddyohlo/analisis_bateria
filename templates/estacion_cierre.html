@@ -1,0 +1,48 @@
+{% extends "base_estacion.html" %}
+{% block title %}Análisis listo{% endblock %}
+{% block barra %}<span class="station-session">#{{ sesion.id }} · {{ sesion.station }}</span>{% endblock %}
+{% block content %}
+
+<div class="ready">
+  <div class="ready-check">✓</div>
+  <h1 class="station-title">El análisis está listo</h1>
+  <p class="station-sub">
+    Se midieron <strong>{{ stats.distintas }}</strong> baterías
+    ({{ stats.mediciones }} mediciones). Los datos ya están guardados.
+  </p>
+</div>
+
+<ul class="resumen">
+  <li class="ok"><strong>{{ stats.ok }}</strong><span>en buen estado</span></li>
+  <li class="vigilar"><strong>{{ stats.vigilar }}</strong><span>vigilar</span></li>
+  <li class="cambiar"><strong>{{ stats.cambiar }}</strong><span>para cambiar</span></li>
+</ul>
+
+{% if stats.compra %}
+  <div class="compra">
+    <h2 class="station-h2">Para comprar</h2>
+    <ul class="station-list mini">
+      {% for item in stats.compra %}
+        <li><strong>{{ item.cantidad }}×</strong> <span>{{ item.part_number }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+<p class="station-question">¿Seguir midiendo o cerrar el análisis?</p>
+
+<div class="station-actions">
+  <form method="post" action="{{ url_for('station_continue', session_id=sesion.id) }}">
+    <button type="submit" class="btn-big">Seguir</button>
+  </form>
+  <form method="post" action="{{ url_for('station_close', session_id=sesion.id) }}">
+    <button type="submit" class="btn-big btn-secondary">Cerrar</button>
+  </form>
+</div>
+
+<p class="station-link">
+  <a href="{{ url_for('export_csv', sesion=sesion.id) }}">Descargar este análisis (CSV)</a>
+  · <a href="{{ url_for('index') }}">Ver panel</a>
+</p>
+
+{% endblock %}

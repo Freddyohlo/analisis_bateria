@@ -9,8 +9,6 @@ El que muestra la app **Battery Manager** de la terminal, campo
 **`Battery health percentage`** (por ejemplo `90 %`). Es el mismo valor que se
 anotaba en el Excel.
 
-Campos que la app muestra y que este sistema guarda:
-
 | Campo de la app | Se guarda como |
 | --- | --- |
 | Battery serial number | `serial` (clave de la batería) |
@@ -41,6 +39,22 @@ Campos que la app muestra y que este sistema guarda:
 La **lista de compra** agrupa las baterías en estado *Cambiar* por número de
 parte. Ese es el dato que se informa a la empresa.
 
+## Dos pantallas
+
+**Panel de escritorio (`/`)** — para el que decide la compra. Ve todas las
+baterías, el historial de cada una y la lista de compra.
+
+**Estación (`/estacion`)** — para la TRF que se deja fija midiendo. Es una
+pantalla pensada para dedo y pantalla chica:
+
+1. *Iniciar análisis* → abre una sesión.
+2. Se carga batería por batería: **serie** + **vida útil** → *Guardar y
+   siguiente*. El contador sube y el foco vuelve solo al campo de serie, así el
+   lector de la terminal puede escanear sin tocar la pantalla.
+3. Al terminar: *Terminar análisis* → aparece **"El análisis está listo"** con
+   el resumen y dos opciones: **Seguir** (vuelve a la carga) o **Cerrar**
+   (guarda y manda al panel).
+
 ## Arrancar
 
 ```bash
@@ -51,46 +65,78 @@ python app.py
 Abre `http://localhost:8000`. La base es un archivo SQLite (`baterias.db`) que
 se crea solo la primera vez.
 
-## Tres formas de cargar datos
+Variables de entorno útiles:
 
-1. **Formulario web** — panel → *Nueva medición*.
-2. **CSV del Excel actual** — panel → *Importar el Excel actual*.
-   Columnas mínimas: `serial, health_pct`. Opcionales: `measured_at,
-   part_number, model, capacity_mah, cumulative_charge_mah, device_serial`.
-3. **API desde la terminal** — ver abajo.
+| Variable | Para qué | Default |
+| --- | --- | --- |
+| `PORT` | puerto | `8000` |
+| `STATION_NAME` | nombre de la TRF que aparece en la estación | `TRF-01` |
+| `BATTERY_DB` | ruta del archivo de base de datos | `baterias.db` |
+
+## Dónde viven los datos
+
+Todo está en **un solo archivo**: `baterias.db` (SQLite). No hay servidor de
+base de datos que administrar. Eso tiene consecuencias prácticas:
+
+- **Respaldo** = copiar el archivo. Nada más.
+- **Mudanza** = copiar el archivo a otra máquina.
+- **Volumen**: aguanta sin problema cientos de baterías y decenas de miles de
+  mediciones.
+
+### Opciones de despliegue
+
+| Opción | Qué implica | Cuándo conviene |
+| --- | --- | --- |
+| **PC en la red local** | Una PC/mini PC siempre encendida en el depósito. La TRF entra a `http://IP:8000/estacion` por Wi-Fi. | Empezar. Costo cero, no depende de internet. |
+| **VPS en la nube** | Servidor chico (Hetzner, DigitalOcean, Lightsail) con dominio y HTTPS. | Si hay que consultar desde fuera del depósito o desde varias sedes. |
+| **Base gestionada** (Supabase/Postgres) | La base la hostea un tercero y la app se adapta para hablar con ella. | Si quieren que TI administre la base y no un archivo. |
+| **Zebra VisibilityIQ Foresight** | Servicio de Zebra para salud de baterías de toda la flota. | Si prefieren comprar hecho y tienen MDM. |
+
+En las tres primeras opciones **el programa es el mismo**: cambia solo la
+máquina donde corre. La terminal únicamente necesita la URL.
+
+## Descargar los datos
+
+- Panel → *Exportar CSV* → todas las baterías con su última medición.
+- Cada análisis → `Descargar este análisis (CSV)` → `/export.csv?sesion=N`.
+- Todo lo que se ve en pantalla también está en `/api/baterias`.
 
 ## API
 
-Enviar una medición (es el contrato que va a usar la app de la terminal):
-
 ```bash
-curl -X POST http://SERVIDOR:8000/api/mediciones \
+# abrir un análisis
+curl -X POST http://SERVIDOR:8000/api/sesiones \
+  -H "Content-Type: application/json" -d '{"name":"Turno mañana"}'
+
+# cargar una batería en ese análisis
+curl -X POST http://SERVIDOR:8000/api/sesiones/1/mediciones \
   -H "Content-Type: application/json" \
   -d '{"serial":"T1057","health_pct":90,"part_number":"BT-000375-00",
-       "model":"MC3300","capacity_mah":5499,"cumulative_charge_mah":771479,
-       "device_serial":"TRF-002"}'
+       "capacity_mah":5499,"cumulative_charge_mah":771479}'
+
+# cerrar: devuelve el mensaje y las dos opciones
+curl -X POST http://SERVIDOR:8000/api/sesiones/1/cerrar
 ```
 
-Consultar el estado de todas las baterías:
+La respuesta del cierre es literalmente el mensaje de la pantalla:
 
-```bash
-curl http://SERVIDOR:8000/api/baterias
+```json
+{"ok": true, "mensaje": "El análisis está listo", "opciones": ["seguir", "cerrar"]}
 ```
 
-## Próximo paso: que la terminal envíe el dato sola
+## Lo que falta para que la TRF lea la batería sola
 
-El objetivo final es que, al poner la batería en la TRF, la serie y la vida
-lleguen solas a este registro. Para eso hay que confirmar en un equipo real de
-dónde lee la app esos valores. Los nombres de campo de la app coinciden con los
-parámetros del **MX Battery Manager** de Zebra, así que hay dos caminos:
+Hoy la estación **guía el trabajo y guarda centralizado**, pero la vida útil se
+carga a mano (se lee en Battery Manager y se escribe). Para que la terminal la
+lea sola hace falta una app mínima en el equipo.
 
-1. **Consultar MX Battery Manager** desde una app mínima y hacer `POST` a
-   `/api/mediciones`. Es el camino limpio: sin intervención humana.
-2. **Leer el reporte que exporta el Device Diagnostic Tool (DDT)** y subirlo.
-   Funciona sin desarrollar app, pero requiere exportar en cada terminal.
+Los nombres de campo de Battery Manager coinciden con los del **MX Battery
+Manager** de Zebra, así que el camino es consultar MX y hacer `POST` a
+`/api/sesiones/<id>/mediciones`. Antes de escribirla hay que verificar en un
+MC3300 real:
 
-Antes de escribir la app hay que verificar en un MC3300 el nombre exacto del
-paquete de Battery Manager y si responde a la consulta de MX.
+1. El nombre del paquete de Battery Manager (`Ajustes → Apps`).
+2. Si responde a la consulta de MX.
 
 ## Nota sobre los datos de ejemplo
 

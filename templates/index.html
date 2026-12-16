@@ -106,4 +106,31 @@
   </details>
 </section>
 
+
+<section class="card">
+  <h2>Análisis (sesiones)</h2>
+  <p class="hint">Cada jornada de medición en la estación queda registrada como un análisis.</p>
+  {% if sesiones %}
+  <table class="compact">
+    <thead><tr><th>#</th><th>Nombre</th><th>Estación</th><th class="num">Mediciones</th><th>Inicio</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+      {% for s in sesiones %}
+      <tr>
+        <td><strong>{{ s.id }}</strong></td>
+        <td>{{ s.name or '—' }}</td>
+        <td>{{ s.station or '—' }}</td>
+        <td class="num">{{ s.mediciones }}</td>
+        <td class="fecha">{{ s.started_at }}</td>
+        <td><span class="badge {{ 'ok' if s.status == 'cerrada' else 'vigilar' }}">{{ s.status }}</span></td>
+        <td><a href="{{ url_for('station_closing', session_id=s.id) }}">ver</a> ·
+            <a href="{{ url_for('export_csv', sesion=s.id) }}">CSV</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Todavía no hay análisis. Entrá a <a href="{{ url_for('station_home') }}">Estación</a> para empezar uno.</p>
+  {% endif %}
+</section>
+
 {% endblock %}
