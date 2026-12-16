@@ -14,7 +14,13 @@
   <nav>
     <a href="{{ url_for('index') }}">Panel</a>
     <a href="{{ url_for('station_home') }}">Estación</a>
-    <a href="{{ url_for('export_csv') }}">Exportar CSV</a>
+    <a href="{{ url_for('export_csv') }}">CSV</a>
+    <a href="{{ url_for('export_xlsx') }}">Excel</a>
+    {% if auth_activa %}
+    <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+      <button type="submit" class="link-btn">Salir</button>
+    </form>
+    {% endif %}
   </nav>
 </header>
 <main>

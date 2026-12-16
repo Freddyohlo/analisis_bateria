@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Control de baterías</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+<form method="post" class="login-card">
+  <h1>Control de baterías</h1>
+  <p class="hint">Ingresá la contraseña para ver los datos.</p>
+  {% if error %}<p class="login-error">{{ error }}</p>{% endif %}
+  <label>Contraseña
+    <input type="password" name="password" required autofocus>
+  </label>
+  <button type="submit">Entrar</button>
+</form>
+</body>
+</html>

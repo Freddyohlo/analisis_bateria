@@ -17,11 +17,20 @@ import sqlite3
 from datetime import datetime
 
 from flask import (Flask, Response, flash, g, jsonify, redirect,
-                   render_template, request, url_for)
+                   render_template, request, session, url_for)
+
+try:
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+except ImportError:  # el Excel es opcional; el resto de la app funciona igual
+    Workbook = None
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "baterias.db"))
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
+API_KEY = os.environ.get("API_KEY", "")
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0
@@ -316,6 +325,48 @@ def recent_sessions(db, limit=10):
 
 
 # --------------------------------------------------------------------------
+# acceso (solo si se configura APP_PASSWORD)
+# --------------------------------------------------------------------------
+@app.context_processor
+def inject_flags():
+    return {"auth_activa": bool(APP_PASSWORD)}
+
+
+@app.before_request
+def require_login():
+    if not APP_PASSWORD:
+        return None
+    if request.endpoint in ("login", "static"):
+        return None
+    # la terminal no tiene sesión: se autentica con la llave de API
+    if request.path.startswith("/api/") and API_KEY:
+        if request.headers.get("X-Api-Key") == API_KEY:
+            return None
+    if session.get("auth"):
+        return None
+    return redirect(url_for("login", next=request.path))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not APP_PASSWORD:
+        return redirect(url_for("index"))
+    error = None
+    if request.method == "POST":
+        if request.form.get("password") == APP_PASSWORD:
+            session["auth"] = True
+            return redirect(request.args.get("next") or url_for("index"))
+        error = "Contraseña incorrecta"
+    return render_template("login.html", error=error)
+
+
+@app.post("/logout")
+def logout():
+    session.pop("auth", None)
+    return redirect(url_for("login"))
+
+
+# --------------------------------------------------------------------------
 # panel
 # --------------------------------------------------------------------------
 @app.route("/")
@@ -500,6 +551,106 @@ def export_csv():
     return Response(
         buffer.getvalue(),
         mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+# --------------------------------------------------------------------------
+# respaldo en Excel
+# --------------------------------------------------------------------------
+HEADER_FILL = "16222E"
+STATUS_FILL = {"ok": "E3F5EA", "vigilar": "FDF1D9", "cambiar": "FBE4E1", "sin_dato": "EEF1F4"}
+
+
+def _write_header(ws, headers, widths):
+    ws.append(headers)
+    for index in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=index)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor=HEADER_FILL)
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+    ws.freeze_panes = "A2"
+    for index, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(index)].width = width
+
+
+def _paint_status(ws, column, row, status):
+    fill = STATUS_FILL.get(status)
+    if fill:
+        ws.cell(row=row, column=column).fill = PatternFill("solid", fgColor=fill)
+
+
+@app.route("/export.xlsx")
+def export_xlsx():
+    if Workbook is None:
+        return Response("Falta la librería openpyxl (pip install openpyxl)", status=500)
+    db = get_db()
+    rows = latest_rows(db)
+    summary = build_summary(rows)
+    wb = Workbook()
+
+    # --- hoja 1: resumen y lista de compra ---
+    ws = wb.active
+    ws.title = "Resumen"
+    ws["A1"] = "Control de baterías · Zebra MC3300 / MC330L"
+    ws["A1"].font = Font(bold=True, size=14)
+    ws["A2"] = "Generado"
+    ws["B2"] = now_iso()
+    datos = [("Baterías", summary["total"]), ("En buen estado", summary["ok"]),
+             ("Vigilar", summary["vigilar"]), ("Para cambiar", summary["cambiar"])]
+    for offset, (label, value) in enumerate(datos, start=4):
+        ws.cell(row=offset, column=1, value=label).font = Font(bold=True)
+        ws.cell(row=offset, column=2, value=value)
+    ws["A9"] = "Lista de compra"
+    ws["A9"].font = Font(bold=True, size=12)
+    for index in range(1, 4):
+        cell = ws.cell(row=10, column=index)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor=HEADER_FILL)
+    ws.cell(row=10, column=1, value="Número de parte")
+    ws.cell(row=10, column=2, value="Cantidad")
+    ws.cell(row=10, column=3, value="Series")
+    for offset, item in enumerate(summary["compra"], start=11):
+        ws.cell(row=offset, column=1, value=item["part_number"])
+        ws.cell(row=offset, column=2, value=item["cantidad"])
+        ws.cell(row=offset, column=3, value=", ".join(item["series"]))
+    ws.column_dimensions["A"].width = 30
+    ws.column_dimensions["B"].width = 12
+    ws.column_dimensions["C"].width = 60
+
+    # --- hoja 2: última medición de cada batería ---
+    ws = wb.create_sheet("Baterias")
+    _write_header(ws, ["Serie", "N° parte", "Modelo", "Fabricación", "Vida %",
+                       "Estado", "Ciclos eq.", "Capacidad (mAh)",
+                       "Carga acumulada (mAh)", "Última medición", "TRF", "Umbral %"],
+                  [14, 18, 10, 13, 9, 12, 11, 15, 21, 20, 12, 10])
+    for row in rows:
+        ws.append([row["serial"], row["part_number"], row["model"],
+                   row["manufacture_date"], row["health_pct"], row["status_label"],
+                   row["cycles_equiv"], row["capacity_mah"],
+                   row["cumulative_charge_mah"], row["measured_at"],
+                   row["device_serial"], row["threshold"]])
+        _paint_status(ws, 6, ws.max_row, row["status"])
+
+    # --- hoja 3: todas las mediciones ---
+    ws = wb.create_sheet("Mediciones")
+    _write_header(ws, ["Serie", "Fecha", "Vida %", "Capacidad (mAh)",
+                       "Carga acumulada (mAh)", "Ciclos eq.", "Nivel %",
+                       "Voltaje (mV)", "Temp (°C)", "TRF", "Origen"],
+                  [14, 20, 9, 15, 21, 11, 10, 12, 11, 12, 12])
+    for row in db.execute("SELECT * FROM readings ORDER BY serial, measured_at"):
+        ws.append([row["serial"], row["measured_at"], row["health_pct"],
+                   row["capacity_mah"], row["cumulative_charge_mah"],
+                   row["cycles_equiv"], row["level_pct"], row["voltage_mv"],
+                   row["temp_c"], row["device_serial"], row["source"]])
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    filename = f"respaldo_baterias_{datetime.now():%Y%m%d}.xlsx"
+    return Response(
+        buffer.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
