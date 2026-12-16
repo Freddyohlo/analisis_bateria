@@ -597,11 +597,17 @@ def api_continue_session(session_id):
 def download_project():
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("app.py", "serve.py", "requirements.txt", "README.md",
-                     "iniciar.bat", "instalar-tarea.ps1"):
+        for name in ("app.py", "serve.py", "requirements.txt", "README.md"):
             path = os.path.join(BASE_DIR, name)
             if os.path.exists(path):
                 z.write(path, name)
+        # los archivos de Windows van con CRLF o cmd.exe los corta
+        for name in ("iniciar.bat", "instalar-tarea.ps1"):
+            path = os.path.join(BASE_DIR, name)
+            if os.path.exists(path):
+                with open(path, "rb") as fh:
+                    contenido = fh.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                z.writestr(name, contenido)
         for folder in ("templates", "static", "deploy"):
             for root, _dirs, files in os.walk(os.path.join(BASE_DIR, folder)):
                 for file_name in files:
