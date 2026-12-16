@@ -130,19 +130,48 @@ La respuesta del cierre es literalmente el mensaje de la pantalla:
 {"ok": true, "mensaje": "El análisis está listo", "opciones": ["seguir", "cerrar"]}
 ```
 
-## Lo que falta para que la TRF lea la batería sola
+## App para la TRF (`android/`)
 
-Hoy la estación **guía el trabajo y guarda centralizado**, pero la vida útil se
-carga a mano (se lee en Battery Manager y se escribe). Para que la terminal la
-lea sola hace falta una app mínima en el equipo.
+`android/LectorBateria.apk` es la app que se instala **solo en la TRF de
+medición**. Lee la batería y la manda al análisis abierto.
 
-El camino es una app mínima en la terminal que lea los valores y haga `POST` a
-`/api/sesiones/<id>/mediciones`.
+### Instalar (una sola vez)
 
-Los nombres de campo de Battery Manager coinciden con los del **MX Battery
-Manager** de Zebra, así que la app consulta MX y reenvía. Si en el equipo esa
-consulta no devuelve los valores, la app muestra un diagnóstico con lo que sí
-pudo leer, para ajustar el método.
+1. En la TRF, abrir el panel y tocar **App para la TRF (APK)** al pie de página
+   (o entrar a `/app/lector.apk`).
+2. Android va a pedir permitir instalar apps de origen desconocido: aceptar.
+3. Abrir **Lector de bateria**.
+4. Tocar **Configurar servidor**: escribir la URL del panel y tocar
+   **Crear análisis** (el número se completa solo).
+
+### Usar
+
+Poner la batería → **Leer batería** → **Enviar al panel**.
+Al terminar: **Terminar análisis** → aparece *El análisis está listo* con
+**Seguir** o **Cerrar**.
+
+### Cómo lee los datos
+
+Prueba tres fuentes, en orden, y se queda con la que responda:
+
+1. **MX Battery Manager** (`com.symbol.mxmf.cmd.query`), que es de donde la app
+   Battery Manager saca los valores.
+2. Los **extras del intent de batería** (`ACTION_BATTERY_CHANGED`).
+3. **BatteryManager** del sistema.
+
+La pantalla muestra al final **todos los datos crudos** que encontró, y hay un
+botón **Compartir diagnóstico** para mandarlos. Si algún día no lee la serie o
+la vida útil, ese texto dice exactamente qué expone el equipo y se ajusta el
+mapeo en `MainActivity.aplicarDatos()`.
+
+### Compilar
+
+```bash
+cd android && ./build.sh
+```
+
+Necesita JDK 17 y el SDK de Android (build-tools 34 y platform 33). El script
+usa `aapt2 + javac + d8 + zipalign + apksigner`, sin Gradle.
 
 ## Nota sobre los datos de ejemplo
 

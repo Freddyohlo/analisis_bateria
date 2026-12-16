@@ -17,11 +17,12 @@ import sqlite3
 from datetime import datetime
 
 from flask import (Flask, Response, flash, g, jsonify, redirect,
-                   render_template, request, url_for)
+                   render_template, request, send_file, url_for)
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "baterias.db"))
+APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
 
 DEFAULT_THRESHOLD = 80.0
@@ -579,6 +580,23 @@ def api_close_session(session_id):
         "sesion": get_session(db, session_id),
         "resumen": session_stats(db, session_id),
     })
+
+
+@app.post("/api/sesiones/<int:session_id>/seguir")
+def api_continue_session(session_id):
+    db = get_db()
+    if get_session(db, session_id) is None:
+        return jsonify({"ok": False, "error": "sesión no encontrada"}), 404
+    set_session_status(db, session_id, "abierta")
+    return jsonify({"ok": True, "sesion": get_session(db, session_id)})
+
+
+@app.route("/app/lector.apk")
+def download_app():
+    if not os.path.exists(APK_PATH):
+        return Response("El APK no está compilado todavía (corré android/build.sh)", status=404)
+    return send_file(APK_PATH, mimetype="application/vnd.android.package-archive",
+                     as_attachment=True, download_name="LectorBateria.apk")
 
 
 if __name__ == "__main__":
