@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="kpis">
+  <div class="kpi"><span class="kpi-num">{{ resumen.total }}</span><span class="kpi-lbl">Baterías</span></div>
+  <div class="kpi ok"><span class="kpi-num">{{ resumen.ok }}</span><span class="kpi-lbl">En buen estado</span></div>
+  <div class="kpi vigilar"><span class="kpi-num">{{ resumen.vigilar }}</span><span class="kpi-lbl">Vigilar</span></div>
+  <div class="kpi cambiar"><span class="kpi-num">{{ resumen.cambiar }}</span><span class="kpi-lbl">Para cambiar</span></div>
+  <div class="kpi compra"><span class="kpi-num">{{ resumen.a_comprar }}</span><span class="kpi-lbl">A comprar</span></div>
+</section>
+
+{% if resumen.compra %}
+<section class="card">
+  <h2>Lista de compra</h2>
+  <p class="hint">Baterías en o bajo el umbral. Este es el dato que se informa a la empresa.</p>
+  <table class="compact">
+    <thead><tr><th>Número de parte</th><th class="num">Cantidad</th><th>Series</th></tr></thead>
+    <tbody>
+      {% for item in resumen.compra %}
+      <tr>
+        <td><strong>{{ item.part_number }}</strong></td>
+        <td class="num">{{ item.cantidad }}</td>
+        <td class="series">{{ item.series | join(', ') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>Baterías</h2>
+    <input type="search" id="filtro" placeholder="Buscar serie, parte o estado…">
+  </div>
+  <table id="tabla">
+    <thead>
+      <tr>
+        <th>Serie</th>
+        <th class="num">Vida</th>
+        <th>Estado</th>
+        <th class="num">Ciclos eq.</th>
+        <th class="num">Capacidad</th>
+        <th>Última medición</th>
+        <th>Modelo</th>
+        <th>TRF</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr data-status="{{ row.status }}">
+        <td><a href="{{ url_for('battery_detail', serial=row.serial) }}">{{ row.serial }}</a>
+            {% if row.part_number %}<span class="sub">{{ row.part_number }}</span>{% endif %}</td>
+        <td class="num">
+          {% if row.health_pct is not none %}
+            <div class="bar"><span style="width: {{ row.health_pct }}%"></span></div>
+            <strong>{{ row.health_pct | round(0) | int }} %</strong>
+          {% else %}—{% endif %}
+        </td>
+        <td><span class="badge {{ row.status }}">{{ row.status_label }}</span></td>
+        <td class="num">{{ row.cycles_equiv if row.cycles_equiv is not none else '—' }}</td>
+        <td class="num">{{ (row.capacity_mah | round(0) | int) ~ ' mAh' if row.capacity_mah else '—' }}</td>
+        <td class="fecha">{{ row.measured_at or '—' }}</td>
+        <td>{{ row.model or '—' }}</td>
+        <td>{{ row.device_serial or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="vacio">Todavía no hay baterías. Agrega una medición abajo.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="grid2">
+  <details class="card" open>
+    <summary><h2>Nueva medición</h2></summary>
+    <form method="post" action="{{ url_for('create_reading') }}" class="form-grid">
+      <label>Serie de la batería *<input name="serial" required placeholder="T1057"></label>
+      <label>Vida útil (%) *<input name="health_pct" required type="number" step="1" min="0" max="100" placeholder="90"></label>
+      <label>Número de parte<input name="part_number" placeholder="BT-000375-00"></label>
+      <label>Modelo
+        <select name="model">
+          <option value="MC3300">MC3300</option>
+          <option value="MC330L">MC330L</option>
+        </select>
+      </label>
+      <label>Fecha de medición<input type="datetime-local" name="measured_at"></label>
+      <label>TRF donde se midió<input name="device_serial" placeholder="serie de la terminal"></label>
+      <label>Capacidad actual (mAh)<input name="capacity_mah" type="number" step="1" placeholder="5499"></label>
+      <label>Carga acumulada (mAh)<input name="cumulative_charge_mah" type="number" step="1" placeholder="771479"></label>
+      <label class="wide">Notas<input name="notes" placeholder="opcional"></label>
+      <button type="submit">Guardar medición</button>
+    </form>
+  </details>
+
+  <details class="card">
+    <summary><h2>Importar el Excel actual</h2></summary>
+    <p class="hint">
+      CSV con encabezados <code>serial, health_pct</code> como mínimo. Opcionales:
+      <code>measured_at, part_number, model, capacity_mah, cumulative_charge_mah, device_serial</code>.
+    </p>
+    <form method="post" action="{{ url_for('import_csv') }}" enctype="multipart/form-data">
+      <input type="file" name="archivo" accept=".csv,text/csv" required>
+      <button type="submit">Importar CSV</button>
+    </form>
+  </details>
+</section>
+
+{% endblock %}

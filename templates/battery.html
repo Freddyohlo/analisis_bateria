@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ battery.serial }} · Control de baterías{% endblock %}
+{% block content %}
+
+<p><a href="{{ url_for('index') }}" class="back">← Volver al panel</a></p>
+
+<section class="card">
+  <h2>Batería {{ battery.serial }}</h2>
+  <div class="meta">
+    <div><span class="lbl">Número de parte</span>{{ battery.part_number or '—' }}</div>
+    <div><span class="lbl">Modelo</span>{{ battery.model or '—' }}</div>
+    <div><span class="lbl">Fabricación</span>{{ battery.manufacture_date or '—' }}</div>
+    <div><span class="lbl">Umbral de recambio</span>{{ battery.threshold | round(0) | int }} %</div>
+  </div>
+  {% if battery.notes %}<p class="hint">{{ battery.notes }}</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Evolución de la vida útil</h2>
+  {% if history | length > 1 %}
+    <div id="spark" class="spark" data-threshold="{{ battery.threshold }}"></div>
+  {% else %}
+    <p class="hint">Con dos o más mediciones se dibuja la curva de degradación.</p>
+  {% endif %}
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th class="num">Vida</th>
+        <th>Estado</th>
+        <th class="num">Ciclos eq.</th>
+        <th class="num">Capacidad</th>
+        <th class="num">Carga acumulada</th>
+        <th>TRF</th>
+        <th>Origen</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in history | reverse %}
+      <tr data-status="{{ r.status }}">
+        <td class="fecha">{{ r.measured_at }}</td>
+        <td class="num"><strong>{{ r.health_pct | round(0) | int if r.health_pct is not none else '—' }}{% if r.health_pct is not none %} %{% endif %}</strong></td>
+        <td><span class="badge {{ r.status }}">{{ r.status_label }}</span></td>
+        <td class="num">{{ r.cycles_equiv if r.cycles_equiv is not none else '—' }}</td>
+        <td class="num">{{ (r.capacity_mah | round(0) | int) ~ ' mAh' if r.capacity_mah else '—' }}</td>
+        <td class="num">{{ (r.cumulative_charge_mah | round(0) | int) ~ ' mAh' if r.cumulative_charge_mah else '—' }}</td>
+        <td>{{ r.device_serial or '—' }}</td>
+        <td class="sub">{{ r.source or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<script type="application/json" id="datos-historial">{{ history | tojson }}</script>
+
+{% endblock %}

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+baterias.db
+server.log
+nohup.out
+.venv/
