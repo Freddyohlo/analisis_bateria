@@ -72,24 +72,12 @@ Variables de entorno útiles:
 | `PORT` | puerto | `8000` |
 | `STATION_NAME` | nombre de la TRF que aparece en la estación | `TRF-01` |
 | `BATTERY_DB` | ruta del archivo de base de datos | `baterias.db` |
-| `APP_PASSWORD` | si se define, pide contraseña para entrar | vacío (sin clave) |
-| `API_KEY` | llave que usa la terminal para enviar datos por API | vacío |
 
 ## Ponerlo en línea
 
-Si el panel va a estar accesible desde internet, hay que hacer dos cosas:
-
-```bash
-export APP_PASSWORD='la-clave-que-elijas'   # pide login
-export API_KEY='llave-larga-y-random'       # la usa la TRF para enviar
-python serve.py                             # servidor de producción (waitress)
-```
-
-`python app.py` es el servidor de desarrollo: sirve para probar, no para
-publicar. Para producción va `python serve.py`.
-
-Con `APP_PASSWORD` puesto, el panel pide contraseña y la API pide la cabecera
-`X-Api-Key` con el valor de `API_KEY` (así la terminal no necesita sesión).
+Para publicarlo va `python serve.py` (servidor waitress), no `python app.py`
+(ese es el de prueba). Todo lo que necesita es la URL: el panel para consultar
+y `/estacion` para cargar desde la TRF.
 
 ## Dónde viven los datos
 
@@ -115,9 +103,6 @@ máquina donde corre. La terminal únicamente necesita la URL.
 
 ## Descargar los datos
 
-- Panel → **Excel** → `/export.xlsx` con tres hojas: *Resumen* (totales y lista
-  de compra), *Baterias* (última medición de cada una) y *Mediciones*
-  (histórico completo). Es el respaldo para archivar o mandar por correo.
 - Panel → *CSV* → todas las baterías con su última medición.
 - Cada análisis → `Descargar este análisis (CSV)` → `/export.csv?sesion=N`.
 - Todo lo que se ve en pantalla también está en `/api/baterias`.
@@ -152,7 +137,7 @@ carga a mano (se lee en Battery Manager y se escribe). Para que la terminal la
 lea sola hace falta una app mínima en el equipo.
 
 El camino es una app mínima en la terminal que lea los valores y haga `POST` a
-`/api/sesiones/<id>/mediciones` con la cabecera `X-Api-Key`.
+`/api/sesiones/<id>/mediciones`.
 
 Los nombres de campo de Battery Manager coinciden con los del **MX Battery
 Manager** de Zebra, así que la app consulta MX y reenvía. Si en el equipo esa

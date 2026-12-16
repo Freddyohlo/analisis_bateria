@@ -141,21 +141,3 @@ button:hover { background: #0e4f7d; }
 .spark .pt { fill: var(--accent); }
 .spark .lbl { fill: var(--muted); font-size: 11px; }
 
-.inline-form { display: inline; margin: 0; }
-.link-btn {
-  background: none; border: 0; padding: 0; margin: 0 0 0 18px;
-  color: #cfe0ef; font-size: 14px; cursor: pointer; font-family: inherit;
-}
-.link-btn:hover { color: #fff; }
-
-.login-body {
-  display: flex; align-items: center; justify-content: center;
-  min-height: 100vh; background: #16222e;
-}
-.login-card {
-  background: #fff; padding: 28px; border-radius: 14px; width: 320px;
-  display: flex; flex-direction: column; gap: 12px;
-}
-.login-card h1 { font-size: 19px; margin: 0; }
-.login-card label { font-size: 12.5px; color: #667585; display: flex; flex-direction: column; gap: 5px; }
-.login-error { color: #c0392b; font-size: 13px; margin: 0; }
