@@ -10,3 +10,4 @@ deploy/datos/*.db
 respaldos/
 android/build/
 serve.log
+android/*.idsig

@@ -605,31 +605,34 @@ def api_continue_session(session_id):
     return jsonify({"ok": True, "sesion": get_session(db, session_id)})
 
 
+EXTENSIONES_RAIZ = (".py", ".txt", ".md", ".bat", ".ps1")
+CARPETAS_ZIP = ("templates", "static", "deploy", "android")
+CARPETAS_FUERA = {"build", "__pycache__", "datos", ".git"}
+
+
 @app.route("/descargar/proyecto.zip")
 def download_project():
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("app.py", "serve.py", "requirements.txt", "README.md"):
-            path = os.path.join(BASE_DIR, name)
-            if os.path.exists(path):
-                z.write(path, name)
-        # los archivos de Windows van con CRLF o cmd.exe los corta
-        for name in ("iniciar.bat", "instalar-tarea.ps1"):
-            path = os.path.join(BASE_DIR, name)
-            if os.path.exists(path):
-                with open(path, "rb") as fh:
+        for item in sorted(os.listdir(BASE_DIR)):
+            ruta = os.path.join(BASE_DIR, item)
+            if not os.path.isfile(ruta) or not item.endswith(EXTENSIONES_RAIZ):
+                continue
+            if item.endswith((".bat", ".ps1")):
+                # cmd.exe corta los .bat con saltos de linea de Linux
+                with open(ruta, "rb") as fh:
                     contenido = fh.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-                z.writestr(name, contenido)
-        for folder in ("templates", "static", "deploy"):
-            for root, _dirs, files in os.walk(os.path.join(BASE_DIR, folder)):
-                for file_name in files:
-                    if file_name.endswith(".db"):
+                z.writestr(item, contenido)
+            else:
+                z.write(ruta, item)
+        for carpeta in CARPETAS_ZIP:
+            for root, dirs, files in os.walk(os.path.join(BASE_DIR, carpeta)):
+                dirs[:] = [d for d in dirs if d not in CARPETAS_FUERA]
+                for nombre in files:
+                    if nombre.endswith(".db"):
                         continue
-                    full = os.path.join(root, file_name)
-                    z.write(full, os.path.relpath(full, BASE_DIR))
-        apk = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
-        if os.path.exists(apk):
-            z.write(apk, "android/LectorBateria.apk")
+                    completa = os.path.join(root, nombre)
+                    z.write(completa, os.path.relpath(completa, BASE_DIR))
         if os.path.exists(DB_PATH):
             z.write(DB_PATH, "datos/baterias.db")
     buffer.seek(0)
