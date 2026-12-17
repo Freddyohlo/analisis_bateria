@@ -14,6 +14,7 @@ import csv
 import io
 import os
 import secrets
+import shutil
 import sqlite3
 import zipfile
 from datetime import datetime
@@ -30,10 +31,27 @@ except ImportError:  # el Excel es opcional
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "datos", "baterias.db"))
+DB_PATH_POR_DEFECTO = os.path.join(BASE_DIR, "datos", "baterias.db")
+
+
+def _resolver_db() -> str:
+    """En Vercel el disco es de solo lectura salvo /tmp: se trabaja sobre una
+    copia temporal de la base incluida en el despliegue."""
+    configurada = os.environ.get("BATTERY_DB")
+    if configurada:
+        return configurada
+    if os.environ.get("VERCEL"):
+        temporal = "/tmp/baterias.db"
+        if not os.path.exists(temporal) and os.path.exists(DB_PATH_POR_DEFECTO):
+            shutil.copyfile(DB_PATH_POR_DEFECTO, temporal)
+        return temporal
+    return DB_PATH_POR_DEFECTO
+
+
+DB_PATH = _resolver_db()
 APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
-VERSION = "1.6"
+VERSION = "1.7"
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0
@@ -743,7 +761,7 @@ def api_continue_session(session_id):
     return jsonify({"ok": True, "sesion": get_session(db, session_id)})
 
 
-EXTENSIONES_RAIZ = (".py", ".txt", ".md", ".bat", ".ps1")
+EXTENSIONES_RAIZ = (".py", ".txt", ".md", ".bat", ".ps1", ".json", ".vercelignore")
 CARPETAS_ZIP = ("templates", "static", "deploy", "android")
 CARPETAS_FUERA = {"build", "__pycache__", "datos", ".git"}
 

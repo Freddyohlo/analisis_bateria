@@ -1,6 +1,8 @@
 :root {
-  --bg: #f4f5f7;
-  --bg-alt: #eceef1;
+  --bg: #e8ebef;
+  --bg-alt: #f0f2f5;
+  --sombra: 0 1px 2px rgba(16, 24, 40, .06), 0 2px 6px rgba(16, 24, 40, .05);
+  --sombra-alta: 0 2px 4px rgba(16, 24, 40, .06), 0 10px 24px rgba(16, 24, 40, .10);
   --card: #ffffff;
   --ink: #1f2328;
   --muted: #6b7280;
@@ -35,6 +37,8 @@ body {
   display: flex; align-items: center; justify-content: space-between;
   gap: 16px; padding: 14px 24px;
   background: var(--barra); color: #fff;
+  box-shadow: 0 2px 8px rgba(16, 24, 40, .18);
+  position: relative; z-index: 5;
 }
 .brand { color: #fff; text-decoration: none; font-weight: 600; letter-spacing: .2px; }
 .brand small { color: #9aa7b4; font-weight: 400; margin-left: 8px; }
@@ -68,22 +72,45 @@ footer a { color: var(--accent); }
   gap: 12px; margin-bottom: 20px;
 }
 .kpi {
-  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-  padding: 15px 16px; display: flex; flex-direction: column; gap: 3px;
-  border-left: 3px solid var(--line-fuerte);
+  background: var(--card); border: 1px solid #e0e4e9; border-radius: 12px;
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 2px;
+  border-left: 4px solid var(--line-fuerte);
+  box-shadow: var(--sombra);
+  transition: box-shadow .15s ease, transform .15s ease;
 }
-.kpi-num { font-size: 27px; font-weight: 700; line-height: 1.1; letter-spacing: -.5px; }
-.kpi-lbl { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; }
+.kpi:hover { box-shadow: var(--sombra-alta); transform: translateY(-1px); }
+.kpi-num {
+  font-size: 34px; font-weight: 700; line-height: 1.05;
+  letter-spacing: -1px; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.kpi-lbl {
+  color: var(--muted); font-size: 11px; text-transform: uppercase;
+  letter-spacing: .7px; font-weight: 600; margin-top: 2px;
+}
 .kpi.ok { border-left-color: var(--ok); }
+.kpi.ok .kpi-num { color: var(--ok); }
 .kpi.vigilar { border-left-color: var(--vigilar); }
+.kpi.vigilar .kpi-num { color: var(--vigilar); }
 .kpi.cambiar { border-left-color: var(--cambiar); }
-.kpi.compra { border-left-color: var(--accent); }
+.kpi.cambiar .kpi-num { color: var(--cambiar); }
+.kpi.sin_dato { border-left-color: var(--sin_dato); }
+.kpi.sin_dato .kpi-num { color: var(--sin_dato); }
+/* el dato que importa: cuantas hay que comprar */
+.kpi.compra {
+  border-left-color: #1f2933;
+  background: linear-gradient(160deg, #3b4856 0%, #2b3540 100%);
+  border-color: #2b3540;
+}
+.kpi.compra .kpi-num { color: #fff; }
+.kpi.compra .kpi-lbl { color: #b9c4cf; }
 .kpi.sin_dato { border-left-color: var(--sin_dato); }
 
 /* ---------- tarjetas ---------- */
 .card {
-  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-  padding: 18px 20px; margin-bottom: 18px;
+  background: var(--card); border: 1px solid #e0e4e9; border-radius: 12px;
+  padding: 20px 22px; margin-bottom: 20px;
+  box-shadow: var(--sombra);
 }
 .card h2 { font-size: 15px; margin: 0 0 12px; letter-spacing: .1px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
@@ -97,7 +124,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th {
   font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px;
-  color: var(--muted); font-weight: 600; background: var(--bg-alt);
+  color: #55606b; font-weight: 700; background: var(--bg-alt);
 }
 th:first-child { border-top-left-radius: 6px; }
 th:last-child { border-top-right-radius: 6px; }

@@ -1,0 +1,13 @@
+# Archivos que no se suben a Vercel
+android/
+deploy/
+.venv/
+__pycache__/
+*.log
+*.idsig
+iniciar.bat
+abrir-puerto.bat
+ver-puertos.bat
+instalar-tarea.ps1
+.git/
+.openhands/

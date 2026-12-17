@@ -161,6 +161,32 @@ borra los respaldos de más de 30 días. Para dejarlo diario, agregar al cron:
 0 23 * * * /opt/baterias/deploy/respaldo.sh >> /var/log/baterias-respaldo.log 2>&1
 ```
 
+## Publicar en Vercel (link para compartir)
+
+El proyecto ya viene preparado con `vercel.json`.
+
+1. Crear cuenta gratis en **vercel.com**.
+2. **Add New Project** → importar el repositorio (o arrastrar la carpeta con
+   la CLI: `npm i -g vercel`, `vercel login`, `vercel --prod`).
+3. Vercel detecta Python y publica. Te da una URL tipo
+   `https://baterias-tuusuario.vercel.app` para mandar.
+
+### Aviso importante sobre la base de datos
+
+En Vercel el disco es de **solo lectura** (salvo `/tmp`, que se borra). El
+panel funciona sobre una copia temporal de `datos/baterias.db` que viaja en el
+despliegue:
+
+- **Se ve todo**: panel, reporte, filtros, Excel.
+- **Las mediciones nuevas NO se guardan** entre visitas.
+
+O sea: sirve para **publicar el reporte de un análisis ya cerrado**. Para que
+sea editable en la nube hace falta una base externa (Supabase, Neon) y adaptar
+la capa de datos.
+
+Para actualizar lo publicado: reemplazar `datos/baterias.db` y volver a
+desplegar.
+
 ## Dónde viven los datos
 
 Todo está en **un solo archivo**: `baterias.db` (SQLite). No hay servidor de
