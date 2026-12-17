@@ -420,11 +420,31 @@ public class MainActivity extends Activity {
             dialogoConfig();
             return;
         }
-        if (serie == null || vida == null) {
-            estado("No se pudo leer la serie o la vida util. Mira el diagnostico.", true);
+        if (serie == null) {
+            estado("No se pudo leer la serie de la bateria. Mira el diagnostico.", true);
             return;
         }
+        if (vida == null) {
+            new AlertDialog.Builder(this)
+                    .setTitle("La bateria no reporta datos")
+                    .setMessage("No se pudo leer la vida util.\n\nSe puede registrar igual, "
+                            + "como SIN DATOS, para que cuente en la lista de compra.\n\n¿Registrar?")
+                    .setPositiveButton("Registrar sin datos",
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int w) {
+                                    enviarAhora();
+                                }
+                            })
+                    .setNegativeButton("Cancelar", null)
+                    .show();
+            return;
+        }
+        enviarAhora();
+    }
 
+    private void enviarAhora() {
+        final String base = servidor();
+        final String sesion = prefs.getString("sesion", "");
         btnEnviar.setEnabled(false);
         estado("Enviando…", false);
 
@@ -433,7 +453,7 @@ public class MainActivity extends Activity {
                 try {
                     JSONObject cuerpo = new JSONObject();
                     cuerpo.put("serial", serie);
-                    cuerpo.put("health_pct", numero(vida));
+                    if (numero(vida) != null) cuerpo.put("health_pct", numero(vida));
                     if (parte != null) cuerpo.put("part_number", parte);
                     if (numero(capacidad) != null) cuerpo.put("capacity_mah", numero(capacidad));
                     if (numero(acumulada) != null) cuerpo.put("cumulative_charge_mah", numero(acumulada));
@@ -445,7 +465,8 @@ public class MainActivity extends Activity {
                     final int total = o.optInt("mediciones", 0);
                     runOnUiThread(new Runnable() {
                         public void run() {
-                            estado("Guardado. Van " + total + " baterias en este analisis.", false);
+                            String aviso = (vida == null) ? "Guardado SIN DATOS. Van " : "Guardado. Van ";
+                            estado(aviso + total + " baterias en este analisis.", false);
                             btnEnviar.setEnabled(true);
                         }
                     });

@@ -252,13 +252,18 @@ def build_summary(rows):
 
 
 def buy_list(rows):
+    """Las que hay que cambiar y las que no reportan datos cuentan igual: hay
+    que reemplazarlas. Se guarda aparte cuantas son por falta de datos."""
     compra = {}
     for row in rows:
-        if row["status"] == "cambiar":
+        if row["status"] in ("cambiar", "sin_dato"):
             key = row["part_number"] or "Sin número de parte"
-            entry = compra.setdefault(key, {"part_number": key, "cantidad": 0, "series": []})
+            entry = compra.setdefault(key, {"part_number": key, "cantidad": 0,
+                                            "series": [], "sin_datos": 0})
             entry["cantidad"] += 1
             entry["series"].append(row["serial"])
+            if row["status"] == "sin_dato":
+                entry["sin_datos"] += 1
     items = sorted(compra.values(), key=lambda e: -e["cantidad"])
     return {"compra": items, "a_comprar": sum(e["cantidad"] for e in items)}
 

@@ -17,6 +17,7 @@
   <li class="ok"><strong>{{ stats.ok }}</strong><span>en buen estado</span></li>
   <li class="vigilar"><strong>{{ stats.vigilar }}</strong><span>vigilar</span></li>
   <li class="cambiar"><strong>{{ stats.cambiar }}</strong><span>para cambiar</span></li>
+  {% if stats.sin_dato %}<li class="sin_dato"><strong>{{ stats.sin_dato }}</strong><span>sin datos</span></li>{% endif %}
 </ul>
 
 {% if stats.compra %}

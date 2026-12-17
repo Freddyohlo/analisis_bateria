@@ -37,7 +37,10 @@ echo "== 4/5 alineando =="
 "$BT/zipalign" -f -p 4 "$OUT/app-unsigned.apk" "$OUT/app-aligned.apk"
 
 echo "== 5/5 firmando =="
-KS="$HOME/opt/debug.keystore"
+# La llave vive en el proyecto para que las actualizaciones del APK
+# mantengan la misma firma (Android rechaza una firma distinta).
+KS="$(cd "$(dirname "$0")" && pwd)/debug.keystore"
+[ -f "$KS" ] || KS="$HOME/opt/debug.keystore"
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -storepass android -alias androiddebugkey \
     -keypass android -keyalg RSA -keysize 2048 -validity 10000 \

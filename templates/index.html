@@ -14,12 +14,13 @@
   <h2>Lista de compra</h2>
   <p class="hint">Baterías en o bajo el umbral. Este es el dato que se informa a la empresa.</p>
   <table class="compact">
-    <thead><tr><th>Número de parte</th><th class="num">Cantidad</th><th>Series</th></tr></thead>
+    <thead><tr><th>Número de parte</th><th class="num">Cantidad</th><th class="num">Sin datos</th><th>Series</th></tr></thead>
     <tbody>
       {% for item in resumen.compra %}
       <tr>
         <td><strong>{{ item.part_number }}</strong></td>
         <td class="num">{{ item.cantidad }}</td>
+        <td class="num">{{ item.sin_datos or '' }}</td>
         <td class="series">{{ item.series | join(', ') }}</td>
       </tr>
       {% endfor %}
@@ -38,6 +39,7 @@
     <button type="button" class="chip" data-f="ok">OK ({{ resumen.ok }})</button>
     <button type="button" class="chip" data-f="vigilar">Vigilar ({{ resumen.vigilar }})</button>
     <button type="button" class="chip" data-f="cambiar">Cambiar ({{ resumen.cambiar }})</button>
+    <button type="button" class="chip" data-f="sin_dato">Sin datos ({{ resumen.sin_dato }})</button>
   </div>
   <table id="tabla">
     <thead>
@@ -61,7 +63,7 @@
           {% if row.health_pct is not none %}
             <div class="bar"><span style="width: {{ row.health_pct }}%"></span></div>
             <strong>{{ row.health_pct | round(0) | int }} %</strong>
-          {% else %}—{% endif %}
+          {% else %}<span class="sinvalor">sin datos</span>{% endif %}
         </td>
         <td><span class="badge {{ row.status }}">{{ row.status_label }}</span></td>
         {% if hay_ciclos %}<td class="num">{{ row.cycles_equiv if row.cycles_equiv is not none else '—' }}</td>{% endif %}
@@ -82,7 +84,7 @@
     <summary><h2>Nueva medición</h2></summary>
     <form method="post" action="{{ url_for('create_reading') }}" class="form-grid">
       <label>Serie de la batería *<input name="serial" required placeholder="T1057"></label>
-      <label>Vida útil (%) *<input name="health_pct" required type="number" step="1" min="0" max="100" placeholder="90"></label>
+      <label>Vida útil (%)<input name="health_pct" type="number" step="1" min="0" max="100" placeholder="vacío = no reporta datos"></label>
       <label>Número de parte<input name="part_number" placeholder="BT-000375-00"></label>
       <label>Modelo
         <select name="model">

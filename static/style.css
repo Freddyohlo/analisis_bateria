@@ -105,7 +105,7 @@ tr[data-status="cambiar"] .bar span { background: var(--cambiar); }
 .badge.ok { background: #e3f5ea; color: var(--ok); }
 .badge.vigilar { background: #fdf1d9; color: var(--vigilar); }
 .badge.cambiar { background: #fbe4e1; color: var(--cambiar); }
-.badge.sin_dato { background: #eef1f4; color: var(--sin_dato); }
+.badge.sin_dato { background: #3b4a59; color: #fff; }
 
 /* formularios */
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
@@ -150,3 +150,6 @@ button:hover { background: #0e4f7d; }
 }
 .chip:hover { border-color: #12629b; color: #12629b; }
 .chip.activo { background: #12629b; border-color: #12629b; color: #fff; }
+
+.sinvalor { color: #3b4a59; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .3px; }
+.resumen li.sin_dato { border-top-color: #3b4a59; }
