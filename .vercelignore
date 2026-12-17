@@ -11,3 +11,8 @@ ver-puertos.bat
 instalar-tarea.ps1
 .git/
 .openhands/
+
+# fotos de referencia subidas por el usuario
+*.jpg
+*.jpeg
+*.png
