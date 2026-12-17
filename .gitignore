@@ -1,6 +1,6 @@
 __pycache__/
 *.pyc
-baterias.db
+/baterias.db
 server.log
 nohup.out
 .venv/
@@ -11,3 +11,7 @@ respaldos/
 android/build/
 serve.log
 android/*.idsig
+
+# la base que viaja al despliegue SI se versiona
+!/datos/baterias.db
+.openhands/
