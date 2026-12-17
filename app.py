@@ -351,8 +351,7 @@ def index():
     db = get_db()
     rows = latest_rows(db)
     return render_template("index.html", rows=rows, resumen=build_summary(rows),
-                           sesiones=recent_sessions(db),
-                           hay_ciclos=any(r["cycles_equiv"] is not None for r in rows))
+                           sesiones=recent_sessions(db))
 
 
 @app.route("/bateria/<serial>")

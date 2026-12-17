@@ -54,7 +54,7 @@
       <thead>
         <tr>
           <th>Serie</th>
-          <th class="num">Vida</th>
+          <th class="num">Vida útil</th>
           <th>Estado</th>
           <th class="num">Capacidad</th>
           <th>Medición</th>
@@ -66,7 +66,13 @@
           <td>{{ b.serial }}</td>
           <td class="num">
             {% if b.health_pct is not none %}
-              <strong>{{ b.health_pct | round(0) | int }} %</strong>
+              {% set p = b.health_pct | round(0) | int %}
+              <svg class="donut" viewBox="0 0 36 36" role="img" aria-label="{{ p }} por ciento">
+                <circle class="donut-resto" cx="18" cy="18" r="15.9155"></circle>
+                <circle class="donut-vida" cx="18" cy="18" r="15.9155"
+                        stroke-dasharray="{{ p }} {{ 100 - p }}" stroke-dashoffset="25"></circle>
+                <text class="donut-txt" x="18" y="20.8">{{ p }}</text>
+              </svg>
             {% else %}
               <span class="sinvalor">sin datos</span>
             {% endif %}

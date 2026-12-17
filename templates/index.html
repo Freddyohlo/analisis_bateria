@@ -45,9 +45,8 @@
     <thead>
       <tr>
         <th>Serie</th>
-        <th class="num">Vida</th>
+        <th class="num">Vida útil</th>
         <th>Estado</th>
-        {% if hay_ciclos %}<th class="num">Ciclos eq.</th>{% endif %}
         <th class="num">Capacidad</th>
         <th>Última medición</th>
         <th>Modelo</th>
@@ -61,19 +60,24 @@
             {% if row.part_number %}<span class="sub">{{ row.part_number }}</span>{% endif %}</td>
         <td class="num">
           {% if row.health_pct is not none %}
-            <div class="bar"><span style="width: {{ row.health_pct }}%"></span></div>
-            <strong>{{ row.health_pct | round(0) | int }} %</strong>
+            {% set p = row.health_pct | round(0) | int %}
+            <svg class="donut" viewBox="0 0 36 36" role="img" aria-label="{{ p }} por ciento">
+              <circle class="donut-resto" cx="18" cy="18" r="15.9155"></circle>
+              <circle class="donut-vida" cx="18" cy="18" r="15.9155"
+                      stroke-dasharray="{{ p }} {{ 100 - p }}" stroke-dashoffset="25"></circle>
+              <text class="donut-txt" x="18" y="20.8">{{ p }}</text>
+            </svg>
           {% else %}<span class="sinvalor">sin datos</span>{% endif %}
         </td>
         <td><span class="badge {{ row.status }}">{{ row.status_label }}</span></td>
-        {% if hay_ciclos %}<td class="num">{{ row.cycles_equiv if row.cycles_equiv is not none else '—' }}</td>{% endif %}
+
         <td class="num">{{ (row.capacity_mah | round(0) | int) ~ ' mAh' if row.capacity_mah else '—' }}</td>
         <td class="fecha">{{ row.measured_at or '—' }}</td>
         <td>{{ row.model or '—' }}</td>
         <td>{{ row.device_serial or '—' }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="{{ 8 if hay_ciclos else 7 }}" class="vacio">Todavía no hay baterías. Agrega una medición abajo.</td></tr>
+      <tr><td colspan="7" class="vacio">Todavía no hay baterías. Agrega una medición abajo.</td></tr>
       {% endfor %}
     </tbody>
   </table>
