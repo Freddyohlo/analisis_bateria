@@ -819,7 +819,7 @@ def download_vercel():
             ruta = os.path.join(BASE_DIR, nombre)
             if os.path.exists(ruta):
                 z.write(ruta, nombre)
-        for carpeta in ("templates", "static"):
+        for carpeta in ("templates", "static", "api"):
             for root, dirs, files in os.walk(os.path.join(BASE_DIR, carpeta)):
                 dirs[:] = [d for d in dirs if d not in CARPETAS_FUERA]
                 for nombre in files:
