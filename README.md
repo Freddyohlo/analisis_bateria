@@ -72,7 +72,7 @@ Variables de entorno útiles:
 
 | Variable | Para qué | Default |
 | --- | --- | --- |
-| `PORT` | puerto (también se puede poner en `puerto.txt`) | `8090` |
+| `PORT` | puerto (también se puede poner en `puerto.txt`) | `8000` |
 | `STATION_NAME` | nombre de la TRF que aparece en la estación | `TRF-01` |
 | `BATTERY_DB` | ruta del archivo de base de datos | `baterias.db` |
 
@@ -87,15 +87,15 @@ donde corre. La TRF solo necesita la URL.
 2. Instalar Python 3 desde python.org (marcar **Add Python to PATH**).
 3. Doble clic en **`iniciar.bat`**. La primera vez crea el entorno y arranca.
    Al arrancar muestra el puerto y la IP de esa PC.
-4. Abrir `http://localhost:8090` en esa PC para verificar.
+4. Abrir `http://localhost:8000` en esa PC para verificar.
 5. Para que arranque solo al encender: clic derecho en `instalar-tarea.ps1` →
    *Ejecutar con PowerShell* (como Administrador).
 6. Averiguar la IP de la PC (`ipconfig`) y usarla en la app de la TRF:
-   `http://192.168.x.x:8090`.
+   `http://192.168.x.x:8000`.
 7. Permitir el puerto en el Firewall: clic derecho en **`abrir-puerto.bat`** →
    *Ejecutar como administrador*.
 
-#### Si el puerto 8090 ya está ocupado
+#### Si el puerto 8000 ya está ocupado
 
 Abrir **`puerto.txt`** con el Bloc de notas, cambiar el número (por ejemplo a
 `8091`), guardar y volver a ejecutar `iniciar.bat`. Para ver qué puertos están

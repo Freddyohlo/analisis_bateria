@@ -33,7 +33,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "datos", "baterias.db"))
 APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
-VERSION = "1.5"
+VERSION = "1.6"
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0

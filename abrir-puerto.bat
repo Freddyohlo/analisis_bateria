@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "PUERTO=8090"
+set "PUERTO=8000"
 
 if exist "puerto.txt" (
     for /f "tokens=*" %%p in ('findstr /r "^[0-9][0-9]*$" "puerto.txt"') do set "PUERTO=%%p"

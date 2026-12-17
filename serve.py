@@ -1,6 +1,6 @@
 """Servidor de produccion (waitress).
 
-El puerto sale de: variable PORT, si no de puerto.txt, si no 8090.
+El puerto sale de: variable PORT, si no de puerto.txt, si no 8000.
 """
 
 import os
@@ -11,7 +11,7 @@ from app import app, init_db
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PUERTO_TXT = os.path.join(BASE_DIR, "puerto.txt")
-PUERTO_DEFAULT = 8090
+PUERTO_DEFAULT = 8000
 
 
 def puerto_configurado() -> int:
