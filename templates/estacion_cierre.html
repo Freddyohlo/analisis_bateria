@@ -42,6 +42,18 @@
   </form>
 </div>
 
+{% if sesion.token %}
+  <div class="compartir">
+    <p class="station-question">Link para compartir</p>
+    <input class="big-input" readonly value="{{ url_for('reporte_compartido', token=sesion.token, _external=True) }}">
+    <p class="station-sub">Quien tenga este link ve el reporte completo, sin poder modificar nada.</p>
+  </div>
+{% else %}
+  <form method="post" action="{{ url_for('station_share', session_id=sesion.id) }}">
+    <button type="submit" class="btn-big btn-secondary">Crear link para compartir</button>
+  </form>
+{% endif %}
+
 <p class="station-link">
   <a href="{{ url_for('export_csv', sesion=sesion.id) }}">Descargar este análisis (CSV)</a>
   · <a href="{{ url_for('index') }}">Ver panel</a>

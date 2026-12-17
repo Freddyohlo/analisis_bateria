@@ -79,41 +79,18 @@
   </table>
 </section>
 
-<section class="grid2">
-  <details class="card" open>
-    <summary><h2>Nueva medición</h2></summary>
-    <form method="post" action="{{ url_for('create_reading') }}" class="form-grid">
-      <label>Serie de la batería *<input name="serial" required placeholder="T1057"></label>
-      <label>Vida útil (%)<input name="health_pct" type="number" step="1" min="0" max="100" placeholder="vacío = no reporta datos"></label>
-      <label>Número de parte<input name="part_number" placeholder="BT-000375-00"></label>
-      <label>Modelo
-        <select name="model">
-          <option value="MC3300">MC3300</option>
-          <option value="MC330L">MC330L</option>
-        </select>
-      </label>
-      <label>Fecha de medición<input type="datetime-local" name="measured_at"></label>
-      <label>TRF donde se midió<input name="device_serial" placeholder="serie de la terminal"></label>
-      <label>Capacidad actual (mAh)<input name="capacity_mah" type="number" step="1" placeholder="5499"></label>
-      <label>Carga acumulada (mAh)<input name="cumulative_charge_mah" type="number" step="1" placeholder="771479"></label>
-      <label class="wide">Notas<input name="notes" placeholder="opcional"></label>
+<section class="card">
+  <h2>Nueva medición</h2>
+  <form method="post" action="{{ url_for('create_reading') }}" class="form-grid">
+    <label>Serie de la batería *<input name="serial" required placeholder="T1057"></label>
+    <label>Vida útil (%)<input name="health_pct" type="number" step="1" min="0" max="100" placeholder="vacío = no reporta"></label>
+    <label>Número de parte<input name="part_number" placeholder="BT-000375-00"></label>
+    <div class="acciones">
       <button type="submit">Guardar medición</button>
-    </form>
-  </details>
-
-  <details class="card">
-    <summary><h2>Importar el Excel actual</h2></summary>
-    <p class="hint">
-      CSV con encabezados <code>serial, health_pct</code> como mínimo. Opcionales:
-      <code>measured_at, part_number, model, capacity_mah, cumulative_charge_mah, device_serial</code>.
-    </p>
-    <form method="post" action="{{ url_for('import_csv') }}" enctype="multipart/form-data">
-      <input type="file" name="archivo" accept=".csv,text/csv" required>
-      <button type="submit">Importar CSV</button>
-    </form>
-  </details>
+      <a class="btn-sec" href="{{ url_for('export_xlsx') }}">Exportar a Excel</a>
+    </div>
+  </form>
 </section>
-
 
 <section class="card">
   <h2>Análisis (sesiones)</h2>
@@ -129,9 +106,12 @@
         <td>{{ s.station or '—' }}</td>
         <td class="num">{{ s.mediciones }}</td>
         <td class="fecha">{{ s.started_at }}</td>
-        <td><span class="badge {{ 'ok' if s.status == 'cerrada' else 'vigilar' }}">{{ s.status }}</span></td>
-        <td><a href="{{ url_for('station_closing', session_id=s.id) }}">ver</a> ·
-            <a href="{{ url_for('export_csv', sesion=s.id) }}">CSV</a></td>
+        <td><span class="badge {{ 'cerrada' if s.status == 'cerrada' else 'abierta' }}">{{ s.status }}</span></td>
+        <td>
+          <a href="{{ url_for('station_closing', session_id=s.id) }}">ver</a> ·
+          <a href="{{ url_for('export_csv', sesion=s.id) }}">CSV</a>
+          {% if s.token %}· <a href="{{ url_for('reporte_compartido', token=s.token) }}" target="_blank">link</a>{% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>

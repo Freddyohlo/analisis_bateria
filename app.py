@@ -13,12 +13,20 @@ from __future__ import annotations
 import csv
 import io
 import os
+import secrets
 import sqlite3
 import zipfile
 from datetime import datetime
 
 from flask import (Flask, Response, flash, g, jsonify, redirect,
                    render_template, request, send_file, url_for)
+
+try:
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+except ImportError:  # el Excel es opcional
+    Workbook = None
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +113,7 @@ def init_db() -> None:
     con.executescript(SCHEMA)
     ensure_column(con, "readings", "session_id", "INTEGER REFERENCES sessions(id)")
     ensure_column(con, "sessions", "expected", "INTEGER")
+    ensure_column(con, "sessions", "token", "TEXT")
     con.execute("CREATE INDEX IF NOT EXISTS idx_readings_session ON readings(session_id)")
     con.commit()
     con.close()
@@ -296,7 +305,7 @@ def set_session_status(db, session_id, status):
 def session_stats(db, session_id):
     rows = [dict(r) for r in db.execute(
         "SELECT r.serial, r.health_pct, r.measured_at, r.cycles_equiv,"
-        "       b.part_number, b.threshold"
+        "       r.capacity_mah, b.part_number, b.threshold"
         " FROM readings r JOIN batteries b ON b.serial = r.serial"
         " WHERE r.session_id = ? ORDER BY r.id", (session_id,))]
 
@@ -309,9 +318,11 @@ def session_stats(db, session_id):
             "serial": row["serial"],
             "part_number": row["part_number"],
             "health_pct": row["health_pct"],
+            "capacity_mah": row["capacity_mah"],
             "cycles_equiv": row["cycles_equiv"],
             "measured_at": row["measured_at"],
             "status": status,
+            "status_label": status_of(row["health_pct"], row["threshold"])[1],
         }
     baterias = sorted(ultima.values(), key=lambda b: b["serial"])
     stats["baterias"] = baterias
@@ -522,6 +533,123 @@ def export_csv():
         mimetype="text/csv",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+
+# --------------------------------------------------------------------------
+# reporte en Excel
+# --------------------------------------------------------------------------
+COLOR_CABECERA = "2F3A45"
+COLOR_ESTADO = {"ok": "E6F2EA", "vigilar": "FBF0DC", "cambiar": "F7E3E1", "sin_dato": "E4E7EA"}
+
+
+def _encabezado(ws, titulos, anchos):
+    ws.append(titulos)
+    for i in range(1, len(titulos) + 1):
+        celda = ws.cell(row=1, column=i)
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor=COLOR_CABECERA)
+        celda.alignment = Alignment(horizontal="center", vertical="center")
+    ws.freeze_panes = "A2"
+    for i, ancho in enumerate(anchos, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = ancho
+
+
+@app.route("/export.xlsx")
+def export_xlsx():
+    if Workbook is None:
+        return Response("Falta la librería openpyxl (pip install openpyxl)", status=500)
+    db = get_db()
+    filas = latest_rows(db)
+    resumen = build_summary(filas)
+    wb = Workbook()
+
+    ws = wb.active
+    ws.title = "Resumen"
+    ws["A1"] = "Control de baterías · Zebra MC3300"
+    ws["A1"].font = Font(bold=True, size=14)
+    ws["A2"] = "Generado"
+    ws["B2"] = now_iso()
+    datos = [("Baterías", resumen["total"]), ("En buen estado", resumen["ok"]),
+             ("Vigilar", resumen["vigilar"]), ("Para cambiar", resumen["cambiar"]),
+             ("Sin datos", resumen["sin_dato"]), ("Total a comprar", resumen["a_comprar"])]
+    for pos, (etiqueta, valor) in enumerate(datos, start=4):
+        ws.cell(row=pos, column=1, value=etiqueta).font = Font(bold=True)
+        ws.cell(row=pos, column=2, value=valor)
+
+    ws["A12"] = "Lista de compra"
+    ws["A12"].font = Font(bold=True, size=12)
+    _encabezado_fila = ["Número de parte", "Cantidad", "Sin datos", "Series"]
+    for i, titulo in enumerate(_encabezado_fila, start=1):
+        celda = ws.cell(row=13, column=i, value=titulo)
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor=COLOR_CABECERA)
+    for pos, item in enumerate(resumen["compra"], start=14):
+        ws.cell(row=pos, column=1, value=item["part_number"])
+        ws.cell(row=pos, column=2, value=item["cantidad"])
+        ws.cell(row=pos, column=3, value=item.get("sin_datos", 0))
+        ws.cell(row=pos, column=4, value=", ".join(item["series"]))
+    ws.column_dimensions["A"].width = 30
+    ws.column_dimensions["B"].width = 12
+    ws.column_dimensions["C"].width = 12
+    ws.column_dimensions["D"].width = 70
+
+    ws = wb.create_sheet("Baterias")
+    _encabezado(ws, ["Serie", "N° parte", "Modelo", "Vida %", "Estado",
+                     "Capacidad (mAh)", "Última medición", "TRF"],
+                [14, 18, 10, 9, 12, 15, 20, 12])
+    for fila in filas:
+        ws.append([fila["serial"], fila["part_number"], fila["model"],
+                   fila["health_pct"], fila["status_label"],
+                   fila["capacity_mah"], fila["measured_at"], fila["device_serial"]])
+        relleno = COLOR_ESTADO.get(fila["status"])
+        if relleno:
+            ws.cell(row=ws.max_row, column=5).fill = PatternFill("solid", fgColor=relleno)
+
+    ws = wb.create_sheet("Mediciones")
+    _encabezado(ws, ["Serie", "Fecha", "Vida %", "Capacidad (mAh)", "Nivel %",
+                     "Voltaje (mV)", "Temp (°C)", "TRF", "Origen"],
+                [14, 20, 9, 15, 10, 12, 11, 12, 12])
+    for fila in db.execute("SELECT * FROM readings ORDER BY serial, measured_at"):
+        ws.append([fila["serial"], fila["measured_at"], fila["health_pct"],
+                   fila["capacity_mah"], fila["level_pct"], fila["voltage_mv"],
+                   fila["temp_c"], fila["device_serial"], fila["source"]])
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    nombre = f"baterias_{datetime.now():%Y%m%d}.xlsx"
+    return Response(
+        buffer.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={nombre}"},
+    )
+
+
+# --------------------------------------------------------------------------
+# link para compartir el análisis como página
+# --------------------------------------------------------------------------
+@app.post("/estacion/<int:session_id>/compartir")
+def station_share(session_id):
+    db = get_db()
+    sesion = get_session(db, session_id)
+    if sesion is None:
+        return redirect(url_for("station_home"))
+    if not sesion.get("token"):
+        db.execute("UPDATE sessions SET token = ? WHERE id = ?",
+                   (secrets.token_urlsafe(8), session_id))
+        db.commit()
+    return redirect(url_for("station_closing", session_id=session_id))
+
+
+@app.route("/r/<token>")
+def reporte_compartido(token):
+    db = get_db()
+    fila = db.execute("SELECT * FROM sessions WHERE token = ?", (token,)).fetchone()
+    if fila is None:
+        return Response("Ese link no existe o fue desactivado.", status=404)
+    sesion = dict(fila)
+    return render_template("reporte.html", sesion=sesion,
+                           stats=session_stats(db, sesion["id"]))
 
 
 # --------------------------------------------------------------------------

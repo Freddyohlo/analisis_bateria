@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análisis de baterías · {{ sesion.started_at[:10] }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="reporte">
+
+  <div class="reporte-cabecera">
+    <h1>Análisis de baterías</h1>
+    <p>
+      {% if sesion.name %}{{ sesion.name }} · {% endif %}
+      {{ sesion.station or 'TRF' }} · {{ sesion.started_at[:16] }}
+      {% if sesion.closed_at %} · cerrado el {{ sesion.closed_at[:16] }}{% endif %}
+    </p>
+  </div>
+
+  <section class="kpis">
+    <div class="kpi"><span class="kpi-num">{{ stats.distintas }}</span><span class="kpi-lbl">Baterías</span></div>
+    <div class="kpi ok"><span class="kpi-num">{{ stats.ok }}</span><span class="kpi-lbl">En buen estado</span></div>
+    <div class="kpi vigilar"><span class="kpi-num">{{ stats.vigilar }}</span><span class="kpi-lbl">Vigilar</span></div>
+    <div class="kpi cambiar"><span class="kpi-num">{{ stats.cambiar }}</span><span class="kpi-lbl">Para cambiar</span></div>
+    {% if stats.sin_dato %}
+    <div class="kpi sin_dato"><span class="kpi-num">{{ stats.sin_dato }}</span><span class="kpi-lbl">Sin datos</span></div>
+    {% endif %}
+  </section>
+
+  {% if stats.compra %}
+  <section class="card">
+    <h2>Lista de compra</h2>
+    <table class="compact">
+      <thead>
+        <tr><th>Número de parte</th><th class="num">Cantidad</th><th class="num">Sin datos</th></tr>
+      </thead>
+      <tbody>
+        {% for item in stats.compra %}
+        <tr>
+          <td><strong>{{ item.part_number }}</strong></td>
+          <td class="num">{{ item.cantidad }}</td>
+          <td class="num">{{ item.sin_datos or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Detalle de baterías</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Serie</th>
+          <th class="num">Vida</th>
+          <th>Estado</th>
+          <th class="num">Capacidad</th>
+          <th>Medición</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in stats.baterias %}
+        <tr data-status="{{ b.status }}">
+          <td>{{ b.serial }}</td>
+          <td class="num">
+            {% if b.health_pct is not none %}
+              <strong>{{ b.health_pct | round(0) | int }} %</strong>
+            {% else %}
+              <span class="sinvalor">sin datos</span>
+            {% endif %}
+          </td>
+          <td><span class="badge {{ b.status }}">{{ b.status_label }}</span></td>
+          <td class="num">{{ (b.capacity_mah | round(0) | int) ~ ' mAh' if b.capacity_mah else '—' }}</td>
+          <td class="fecha">{{ b.measured_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <p class="reporte-pie">
+    {{ stats.mediciones }} mediciones · umbral de recambio 80 % · vida útil medida con
+    Battery Manager en la terminal Zebra
+  </p>
+
+</div>
+</body>
+</html>
