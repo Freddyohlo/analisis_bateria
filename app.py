@@ -51,7 +51,7 @@ def _resolver_db() -> str:
 DB_PATH = _resolver_db()
 APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
-VERSION = "1.8"
+VERSION = "1.9"
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0
@@ -762,7 +762,7 @@ def api_continue_session(session_id):
 
 
 EXTENSIONES_RAIZ = (".py", ".txt", ".md", ".bat", ".ps1", ".json", ".vercelignore")
-CARPETAS_ZIP = ("templates", "static", "deploy", "android")
+CARPETAS_ZIP = ("templates", "static", "deploy", "android", "api")
 CARPETAS_FUERA = {"build", "__pycache__", "datos", ".git"}
 
 
@@ -846,6 +846,9 @@ def download_app():
     return send_file(APK_PATH, mimetype="application/vnd.android.package-archive",
                      as_attachment=True, download_name="LectorBateria.apk")
 
+
+if os.environ.get("VERCEL"):
+    init_db()
 
 if __name__ == "__main__":
     init_db()
