@@ -1,0 +1,4 @@
+# Numero de puerto del panel.
+# Si otro programa ya lo esta usando, cambia el numero de abajo (ej: 8091).
+# Despues de cambiarlo, cerra y volve a abrir iniciar.bat.
+8090

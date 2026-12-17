@@ -4,8 +4,13 @@
 {% block content %}
 
 <div class="counter">
-  <span class="counter-num">{{ stats.mediciones }}</span>
-  <span class="counter-lbl">baterías medidas</span>
+  <span class="counter-num">{{ stats.distintas }}</span>
+  {% if stats.expected %}
+    <span class="counter-lbl">de {{ stats.expected }} · {{ stats.avance }} %</span>
+    <div class="bar"><span style="width: {{ stats.avance }}%"></span></div>
+  {% else %}
+    <span class="counter-lbl">baterías medidas</span>
+  {% endif %}
 </div>
 
 <form method="post" action="{{ url_for('station_measure', session_id=sesion.id) }}" class="station-form">

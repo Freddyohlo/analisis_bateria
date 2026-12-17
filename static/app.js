@@ -1,13 +1,26 @@
 (function () {
   const filtro = document.getElementById('filtro');
-  if (filtro) {
-    filtro.addEventListener('input', () => {
-      const q = filtro.value.trim().toLowerCase();
-      document.querySelectorAll('#tabla tbody tr').forEach((tr) => {
-        tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
-      });
+  const chips = document.querySelectorAll('.chip');
+  let estado = 'todos';
+
+  const aplicar = () => {
+    const q = filtro ? filtro.value.trim().toLowerCase() : '';
+    document.querySelectorAll('#tabla tbody tr').forEach((tr) => {
+      const texto = tr.textContent.toLowerCase().includes(q);
+      const porEstado = estado === 'todos' || tr.dataset.status === estado;
+      tr.style.display = texto && porEstado ? '' : 'none';
     });
-  }
+  };
+
+  if (filtro) filtro.addEventListener('input', aplicar);
+  chips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      chips.forEach((c) => c.classList.remove('activo'));
+      chip.classList.add('activo');
+      estado = chip.dataset.f;
+      aplicar();
+    });
+  });
 
   const host = document.getElementById('spark');
   const dataEl = document.getElementById('datos-historial');

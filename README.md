@@ -42,12 +42,15 @@ parte. Ese es el dato que se informa a la empresa.
 ## Dos pantallas
 
 **Panel de escritorio (`/`)** — para el que decide la compra. Ve todas las
-baterías, el historial de cada una y la lista de compra.
+baterías, el historial de cada una y la lista de compra. Con muchas baterías
+conviene usar los filtros por estado (*Todas / OK / Vigilar / Cambiar*) y el
+buscador por serie o número de parte.
 
 **Estación (`/estacion`)** — para la TRF que se deja fija midiendo. Es una
 pantalla pensada para dedo y pantalla chica:
 
-1. *Iniciar análisis* → abre una sesión.
+1. *Iniciar análisis* → abre una sesión. Se puede indicar **cuántas baterías
+   vas a medir** para ver el avance (`12 de 150 · 8 %`).
 2. Se carga batería por batería: **serie** + **vida útil** → *Guardar y
    siguiente*. El contador sube y el foco vuelve solo al campo de serie, así el
    lector de la terminal puede escanear sin tocar la pantalla.
@@ -69,7 +72,7 @@ Variables de entorno útiles:
 
 | Variable | Para qué | Default |
 | --- | --- | --- |
-| `PORT` | puerto | `8000` |
+| `PORT` | puerto (también se puede poner en `puerto.txt`) | `8090` |
 | `STATION_NAME` | nombre de la TRF que aparece en la estación | `TRF-01` |
 | `BATTERY_DB` | ruta del archivo de base de datos | `baterias.db` |
 
@@ -83,12 +86,21 @@ donde corre. La TRF solo necesita la URL.
 1. Descargar el proyecto desde el panel (*Descargar el proyecto*) y descomprimir.
 2. Instalar Python 3 desde python.org (marcar **Add Python to PATH**).
 3. Doble clic en **`iniciar.bat`**. La primera vez crea el entorno y arranca.
-4. Abrir `http://localhost:8000` en esa PC para verificar.
+   Al arrancar muestra el puerto y la IP de esa PC.
+4. Abrir `http://localhost:8090` en esa PC para verificar.
 5. Para que arranque solo al encender: clic derecho en `instalar-tarea.ps1` →
    *Ejecutar con PowerShell* (como Administrador).
 6. Averiguar la IP de la PC (`ipconfig`) y usarla en la app de la TRF:
-   `http://192.168.x.x:8000`.
-7. Permitir el puerto 8000 en el Firewall de Windows si la TRF no conecta.
+   `http://192.168.x.x:8090`.
+7. Permitir el puerto en el Firewall: clic derecho en **`abrir-puerto.bat`** →
+   *Ejecutar como administrador*.
+
+#### Si el puerto 8090 ya está ocupado
+
+Abrir **`puerto.txt`** con el Bloc de notas, cambiar el número (por ejemplo a
+`8091`), guardar y volver a ejecutar `iniciar.bat`. El programa avisa con un
+mensaje claro si el puerto está tomado. **Si cambiás el puerto, hay que
+actualizar la URL en la app de la TRF.**
 
 #### Si `iniciar.bat` abre y cierra rápido
 

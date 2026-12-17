@@ -104,6 +104,7 @@ def init_db() -> None:
     con = sqlite3.connect(DB_PATH)
     con.executescript(SCHEMA)
     ensure_column(con, "readings", "session_id", "INTEGER REFERENCES sessions(id)")
+    ensure_column(con, "sessions", "expected", "INTEGER")
     con.execute("CREATE INDEX IF NOT EXISTS idx_readings_session ON readings(session_id)")
     con.commit()
     con.close()
@@ -265,10 +266,11 @@ def buy_list(rows):
 # --------------------------------------------------------------------------
 # sesiones de análisis
 # --------------------------------------------------------------------------
-def create_session(db, name=None, station=None):
+def create_session(db, name=None, station=None, expected=None):
     cur = db.execute(
-        "INSERT INTO sessions (name, station, started_at, status) VALUES (?, ?, ?, 'abierta')",
-        (name or None, station or STATION_NAME, now_iso()),
+        "INSERT INTO sessions (name, station, started_at, status, expected)"
+        " VALUES (?, ?, ?, 'abierta', ?)",
+        (name or None, station or STATION_NAME, now_iso(), to_int(expected)),
     )
     db.commit()
     return cur.lastrowid
@@ -309,6 +311,12 @@ def session_stats(db, session_id):
     baterias = sorted(ultima.values(), key=lambda b: b["serial"])
     stats["baterias"] = baterias
     stats["distintas"] = len(baterias)
+    sesion = get_session(db, session_id) or {}
+    esperadas = sesion.get("expected")
+    stats["expected"] = esperadas
+    stats["faltan"] = (esperadas - len(baterias)) if esperadas else None
+    stats["avance"] = (round(len(baterias) * 100.0 / esperadas)
+                       if esperadas else None)
     stats.update(buy_list(baterias))
     return stats
 
@@ -327,7 +335,8 @@ def index():
     db = get_db()
     rows = latest_rows(db)
     return render_template("index.html", rows=rows, resumen=build_summary(rows),
-                           sesiones=recent_sessions(db))
+                           sesiones=recent_sessions(db),
+                           hay_ciclos=any(r["cycles_equiv"] is not None for r in rows))
 
 
 @app.route("/bateria/<serial>")
@@ -360,7 +369,9 @@ def station_home():
 @app.post("/estacion/iniciar")
 def station_start():
     db = get_db()
-    session_id = create_session(db, name=request.form.get("name"), station=STATION_NAME)
+    session_id = create_session(db, name=request.form.get("name"),
+                                station=STATION_NAME,
+                                expected=request.form.get("expected"))
     return redirect(url_for("station_session", session_id=session_id))
 
 
@@ -535,7 +546,8 @@ def api_create_reading():
 def api_create_session():
     payload = request.get_json(silent=True) or request.form.to_dict()
     db = get_db()
-    session_id = create_session(db, payload.get("name"), payload.get("station"))
+    session_id = create_session(db, payload.get("name"), payload.get("station"),
+                                payload.get("expected"))
     return jsonify({"ok": True, "sesion": get_session(db, session_id)}), 201
 
 

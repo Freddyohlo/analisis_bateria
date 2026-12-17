@@ -141,3 +141,12 @@ button:hover { background: #0e4f7d; }
 .spark .pt { fill: var(--accent); }
 .spark .lbl { fill: var(--muted); font-size: 11px; }
 
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.chip {
+  font: inherit; font-size: 13px; padding: 6px 14px; margin: 0;
+  border: 1px solid #cfd8e0; border-radius: 20px; background: #fff;
+  color: #3b4a59; cursor: pointer;
+}
+.chip:hover { border-color: #12629b; color: #12629b; }
+.chip.activo { background: #12629b; border-color: #12629b; color: #fff; }

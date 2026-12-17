@@ -7,8 +7,9 @@
   <div class="ready-check">✓</div>
   <h1 class="station-title">El análisis está listo</h1>
   <p class="station-sub">
-    Se midieron <strong>{{ stats.distintas }}</strong> baterías
+    Se midieron <strong>{{ stats.distintas }}</strong>{% if stats.expected %} de {{ stats.expected }}{% endif %} baterías
     ({{ stats.mediciones }} mediciones). Los datos ya están guardados.
+    {% if stats.faltan and stats.faltan > 0 %}<br><strong>Faltan {{ stats.faltan }}.</strong>{% endif %}
   </p>
 </div>
 

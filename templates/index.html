@@ -33,13 +33,19 @@
     <h2>Baterías</h2>
     <input type="search" id="filtro" placeholder="Buscar serie, parte o estado…">
   </div>
+  <div class="chips">
+    <button type="button" class="chip activo" data-f="todos">Todas ({{ resumen.total }})</button>
+    <button type="button" class="chip" data-f="ok">OK ({{ resumen.ok }})</button>
+    <button type="button" class="chip" data-f="vigilar">Vigilar ({{ resumen.vigilar }})</button>
+    <button type="button" class="chip" data-f="cambiar">Cambiar ({{ resumen.cambiar }})</button>
+  </div>
   <table id="tabla">
     <thead>
       <tr>
         <th>Serie</th>
         <th class="num">Vida</th>
         <th>Estado</th>
-        <th class="num">Ciclos eq.</th>
+        {% if hay_ciclos %}<th class="num">Ciclos eq.</th>{% endif %}
         <th class="num">Capacidad</th>
         <th>Última medición</th>
         <th>Modelo</th>
@@ -58,14 +64,14 @@
           {% else %}—{% endif %}
         </td>
         <td><span class="badge {{ row.status }}">{{ row.status_label }}</span></td>
-        <td class="num">{{ row.cycles_equiv if row.cycles_equiv is not none else '—' }}</td>
+        {% if hay_ciclos %}<td class="num">{{ row.cycles_equiv if row.cycles_equiv is not none else '—' }}</td>{% endif %}
         <td class="num">{{ (row.capacity_mah | round(0) | int) ~ ' mAh' if row.capacity_mah else '—' }}</td>
         <td class="fecha">{{ row.measured_at or '—' }}</td>
         <td>{{ row.model or '—' }}</td>
         <td>{{ row.device_serial or '—' }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="8" class="vacio">Todavía no hay baterías. Agrega una medición abajo.</td></tr>
+      <tr><td colspan="{{ 8 if hay_ciclos else 7 }}" class="vacio">Todavía no hay baterías. Agrega una medición abajo.</td></tr>
       {% endfor %}
     </tbody>
   </table>
