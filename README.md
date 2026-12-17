@@ -98,7 +98,8 @@ donde corre. La TRF solo necesita la URL.
 #### Si el puerto 8090 ya está ocupado
 
 Abrir **`puerto.txt`** con el Bloc de notas, cambiar el número (por ejemplo a
-`8091`), guardar y volver a ejecutar `iniciar.bat`. El programa avisa con un
+`8091`), guardar y volver a ejecutar `iniciar.bat`. Para ver qué puertos están
+ocupados y cuáles libres, doble clic en **`ver-puertos.bat`**. El programa avisa con un
 mensaje claro si el puerto está tomado. **Si cambiás el puerto, hay que
 actualizar la URL en la app de la TRF.**
 
