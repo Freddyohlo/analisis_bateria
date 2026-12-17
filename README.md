@@ -163,29 +163,33 @@ borra los respaldos de más de 30 días. Para dejarlo diario, agregar al cron:
 
 ## Publicar en Vercel (link para compartir)
 
-El proyecto ya viene preparado con `vercel.json`.
+Cada despliegue **lleva los datos adentro**: el paquete incluye
+`datos/baterias.db`, así que lo publicado muestra la última medición cargada.
 
-1. Crear cuenta gratis en **vercel.com**.
-2. **Add New Project** → importar el repositorio (o arrastrar la carpeta con
-   la CLI: `npm i -g vercel`, `vercel login`, `vercel --prod`).
-3. Vercel detecta Python y publica. Te da una URL tipo
-   `https://baterias-tuusuario.vercel.app` para mandar.
+### Publicar o actualizar
 
-### Aviso importante sobre la base de datos
+1. En el panel, descargar el paquete: `/descargar/vercel.zip`.
+2. Descomprimirlo en una carpeta, por ejemplo `C:/publicar`.
+3. Doble clic en **`publicar.bat`**. La primera vez pide iniciar sesión en
+   Vercel y vincular el proyecto; después publica directo.
+4. Vercel devuelve la URL pública. Esa es la que se comparte.
 
-En Vercel el disco es de **solo lectura** (salvo `/tmp`, que se borra). El
-panel funciona sobre una copia temporal de `datos/baterias.db` que viaja en el
-despliegue:
+Para actualizar los datos: repetir los pasos. El paquete nuevo ya trae la base
+del día y el despliegue reemplaza al anterior.
 
-- **Se ve todo**: panel, reporte, filtros, Excel.
-- **Las mediciones nuevas NO se guardan** entre visitas.
+Requiere **Node.js** instalado (nodejs.org) la primera vez.
 
-O sea: sirve para **publicar el reporte de un análisis ya cerrado**. Para que
-sea editable en la nube hace falta una base externa (Supabase, Neon) y adaptar
-la capa de datos.
+### Aviso: es una foto, no una base viva
 
-Para actualizar lo publicado: reemplazar `datos/baterias.db` y volver a
-desplegar.
+En Vercel el disco es de solo lectura. El panel publicado muestra la base que
+viajó en el despliegue:
+
+- Ver panel, filtros, reporte y Excel: **sí**.
+- Cargar mediciones desde la web publicada: **no** (se pierden).
+
+Las mediciones se siguen cargando en la PC; Vercel es para **publicar el
+resultado**. Para que sea editable en la nube hace falta una base externa
+(Supabase, Neon) y adaptar la capa de datos.
 
 ## Dónde viven los datos
 
