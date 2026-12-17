@@ -215,6 +215,9 @@ máquina donde corre. La terminal únicamente necesita la URL.
 
 ## Descargar los datos
 
+- Panel → **Descargar base actual** → copia consistente de `baterias.db`
+  (sirve aunque el servidor esté escribiendo). Es el archivo que se sube al
+  repo para actualizar lo publicado en Vercel.
 - Panel → *CSV* → todas las baterías con su última medición.
 - Cada análisis → `Descargar este análisis (CSV)` → `/export.csv?sesion=N`.
 - Todo lo que se ve en pantalla también está en `/api/baterias`.

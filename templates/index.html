@@ -12,7 +12,6 @@
 {% if resumen.compra %}
 <section class="card">
   <h2>Lista de compra</h2>
-  <p class="hint">Baterías en o bajo el umbral. Este es el dato que se informa a la empresa.</p>
   <table class="compact">
     <thead><tr><th>Número de parte</th><th class="num">Cantidad</th><th class="num">Sin datos</th><th>Series</th></tr></thead>
     <tbody>
@@ -92,6 +91,7 @@
     <div class="acciones">
       <button type="submit">Guardar medición</button>
       <a class="btn-sec" href="{{ url_for('export_xlsx') }}">Exportar a Excel</a>
+      <a class="btn-sec" href="{{ url_for('download_db') }}">Descargar base actual</a>
     </div>
   </form>
 </section>

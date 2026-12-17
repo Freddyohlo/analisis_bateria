@@ -51,7 +51,7 @@ def _resolver_db() -> str:
 DB_PATH = _resolver_db()
 APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
-VERSION = "1.9"
+VERSION = "1.10"
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0
@@ -808,6 +808,34 @@ def download_project():
 @app.route("/descargar/baterias.zip")
 def download_project_alias():
     return download_project()
+
+
+@app.route("/descargar/base")
+def download_db():
+    """Copia consistente de la base, aunque el servidor esté escribiendo.
+    Se sirve como baterias.db para reemplazarla directo en el repo."""
+    if not os.path.exists(DB_PATH):
+        return Response("Todavía no hay base de datos", status=404)
+    import tempfile
+
+    descriptor, temporal = tempfile.mkstemp(suffix=".db")
+    os.close(descriptor)
+    origen = sqlite3.connect(DB_PATH)
+    destino = sqlite3.connect(temporal)
+    with destino:
+        origen.backup(destino)
+    destino.close()
+    origen.close()
+    try:
+        with open(temporal, "rb") as fh:
+            contenido = fh.read()
+    finally:
+        os.remove(temporal)
+    return Response(
+        contenido,
+        mimetype="application/octet-stream",
+        headers={"Content-Disposition": "attachment; filename=baterias.db"},
+    )
 
 
 @app.route("/descargar/vercel.zip")
