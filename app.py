@@ -33,6 +33,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("BATTERY_DB", os.path.join(BASE_DIR, "datos", "baterias.db"))
 APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
+VERSION = "1.5"
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0
@@ -346,6 +347,11 @@ def recent_sessions(db, limit=10):
 # --------------------------------------------------------------------------
 # panel
 # --------------------------------------------------------------------------
+@app.context_processor
+def inject_version():
+    return {"version": VERSION}
+
+
 @app.route("/")
 def index():
     db = get_db()
@@ -744,6 +750,8 @@ CARPETAS_FUERA = {"build", "__pycache__", "datos", ".git"}
 
 @app.route("/descargar/proyecto.zip")
 def download_project():
+    # ?sin_apk=1 entrega el proyecto sin el APK, por si el antivirus lo bloquea
+    sin_apk = request.args.get("sin_apk") == "1"
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         for item in sorted(os.listdir(BASE_DIR)):
@@ -763,6 +771,8 @@ def download_project():
                 for nombre in files:
                     if nombre.endswith(".db"):
                         continue
+                    if sin_apk and nombre.endswith(".apk"):
+                        continue
                     completa = os.path.join(root, nombre)
                     z.write(completa, os.path.relpath(completa, BASE_DIR))
         if os.path.exists(DB_PATH):
@@ -771,8 +781,15 @@ def download_project():
     return Response(
         buffer.getvalue(),
         mimetype="application/zip",
-        headers={"Content-Disposition": "attachment; filename=control-baterias.zip"},
+        headers={"Content-Disposition":
+                 f"attachment; filename=control-baterias-{VERSION}"
+                 f"{'-sin-apk' if sin_apk else ''}.zip"},
     )
+
+
+@app.route("/descargar/baterias.zip")
+def download_project_alias():
+    return download_project()
 
 
 @app.route("/app/lector.apk")
