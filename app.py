@@ -51,7 +51,7 @@ def _resolver_db() -> str:
 DB_PATH = _resolver_db()
 APK_PATH = os.path.join(BASE_DIR, "android", "LectorBateria.apk")
 STATION_NAME = os.environ.get("STATION_NAME", "TRF-01")
-VERSION = "1.7"
+VERSION = "1.8"
 
 DEFAULT_THRESHOLD = 80.0
 WATCH_MARGIN = 5.0
@@ -808,6 +808,35 @@ def download_project():
 @app.route("/descargar/baterias.zip")
 def download_project_alias():
     return download_project()
+
+
+@app.route("/descargar/vercel.zip")
+def download_vercel():
+    """Paquete listo para Vercel: solo lo necesario y con la base del momento."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        for nombre in ("app.py", "requirements.txt", "vercel.json", ".vercelignore"):
+            ruta = os.path.join(BASE_DIR, nombre)
+            if os.path.exists(ruta):
+                z.write(ruta, nombre)
+        for carpeta in ("templates", "static"):
+            for root, dirs, files in os.walk(os.path.join(BASE_DIR, carpeta)):
+                dirs[:] = [d for d in dirs if d not in CARPETAS_FUERA]
+                for nombre in files:
+                    completa = os.path.join(root, nombre)
+                    z.write(completa, os.path.relpath(completa, BASE_DIR))
+        with open(os.path.join(BASE_DIR, "publicar.bat"), "rb") as fh:
+            contenido = fh.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        z.writestr("publicar.bat", contenido)
+        if os.path.exists(DB_PATH):
+            z.write(DB_PATH, "datos/baterias.db")
+    buffer.seek(0)
+    return Response(
+        buffer.getvalue(),
+        mimetype="application/zip",
+        headers={"Content-Disposition":
+                 f"attachment; filename=vercel-baterias-{VERSION}.zip"},
+    )
 
 
 @app.route("/app/lector.apk")
